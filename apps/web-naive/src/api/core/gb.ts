@@ -10,6 +10,15 @@ export async function fetchDeviceList(form: any) {
   return data;
 }
 
+/**
+ * 按设备国标编号分页查询 SIP 通信日志（设备信息弹窗「日志」页签）
+ */
+export async function fetchGbSipLogPageList(form: any) {
+  return requestClient.get(`/gb/sip/log/page/list`, {
+    params: form,
+  });
+}
+
 export async function fetchCreateDevice(form: any) {
   return requestClient.post('/gb/device/register', form);
 }
