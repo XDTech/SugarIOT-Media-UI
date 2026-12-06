@@ -12,8 +12,8 @@ const routes: RouteRecordRaw[] = [
     children: [
       {
         name: 'GbCascadePlatform',
-        path: '/platform',
-        component: () => import('#/views/gb28181/device/index.vue'),
+        path: '/gb-cascade/platform',
+        component: () => import('#/views/gb28181/cascading/index.vue'),
         meta: {
           icon: 'lucide:server',
           title: '上级平台管理',
@@ -21,8 +21,8 @@ const routes: RouteRecordRaw[] = [
       },
       {
         name: 'GbCascadeChannel',
-        path: '/channel',
-        component: () => import('#/views/gb28181/device/index.vue'),
+        path: '/gb-cascade/channel',
+        component: () => import('#/views/gb28181/cascading/channel.vue'),
         meta: {
           icon: 'lucide:share-2',
           title: '通道共享管理',

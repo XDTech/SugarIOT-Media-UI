@@ -87,3 +87,107 @@ export async function fetchCascadingPageList(form: any) {
 
   return data;
 }
+
+/**
+ * 获取上级平台详情
+ */
+export async function fetchCascadingInfo(id: number | string) {
+  return requestClient.get(`/gb/platform/${id}`);
+}
+
+/**
+ * 新增上级平台
+ */
+export async function fetchCreateCascading(form: any) {
+  return requestClient.post('/gb/platform', form);
+}
+
+/**
+ * 编辑上级平台
+ */
+export async function fetchUpdateCascading(form: any) {
+  return requestClient.put('/gb/platform', form);
+}
+
+/**
+ * 删除上级平台
+ */
+export async function fetchDelCascading(id: number | string) {
+  return requestClient.delete(`/gb/platform/${id}`);
+}
+
+/**
+ * 查询共享通道列表（分页）
+ */
+export async function fetchCascadingChannelPageList(form: any) {
+  const data = await requestClient.get(`/gb/platform/channel/page/list`, {
+    params: form,
+  });
+
+  return data;
+}
+
+/**
+ * 获取共享通道详情
+ */
+export async function fetchCascadingChannelInfo(id: number | string) {
+  return requestClient.get(`/gb/platform/channel/${id}`);
+}
+
+/**
+ * 新增共享通道
+ */
+export async function fetchCreateCascadingChannel(form: any) {
+  return requestClient.post('/gb/platform/channel', form);
+}
+
+/**
+ * 编辑共享通道
+ */
+export async function fetchUpdateCascadingChannel(form: any) {
+  return requestClient.put('/gb/platform/channel', form);
+}
+
+/**
+ * 取消共享通道
+ */
+export async function fetchDelCascadingChannel(id: number | string) {
+  return requestClient.delete(`/gb/platform/channel/${id}`);
+}
+
+// ==================== SIP 操作 ====================
+// 说明：后端 GbPlatformController 已提供对应空方法占位（返回成功），
+// 真实 SIP 逻辑（注册 / 注销 / 心跳 / 目录 / 点播 / 订阅）待后端 SIP 模块实现。
+
+/**
+ * 立即注册 —— POST /gb/platform/register/{id}
+ * TODO: 后端 SIP 注册逻辑待实现
+ */
+export async function fetchCascadingRegister(id: number | string) {
+  return requestClient.post(`/gb/platform/register/${id}`);
+}
+
+/**
+ * 注销 —— POST /gb/platform/unregister/{id}
+ * TODO: 后端 SIP 注销逻辑待实现
+ */
+export async function fetchCascadingUnregister(id: number | string) {
+  return requestClient.post(`/gb/platform/unregister/${id}`);
+}
+
+/**
+ * 重启注册 —— POST /gb/platform/restart/{id}
+ * TODO: 后端 SIP 重启注册逻辑待实现
+ */
+export async function fetchCascadingRestart(id: number | string) {
+  return requestClient.post(`/gb/platform/restart/${id}`);
+}
+
+/**
+ * 查询级联运行状态 —— GET /gb/platform/runtime/{id}
+ * 返回注册状态、心跳、SIP 连接、订阅、推流等运行态信息
+ * TODO: 后端运行态数据待实现，当前返回空对象
+ */
+export async function fetchCascadingRuntime(id: number | string) {
+  return requestClient.get(`/gb/platform/runtime/${id}`);
+}
