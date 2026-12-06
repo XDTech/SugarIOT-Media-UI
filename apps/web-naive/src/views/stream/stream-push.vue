@@ -1,16 +1,25 @@
 <!-- eslint-disable no-unused-vars -->
 <script lang="ts" setup>
-import type { VbenFormProps } from '@vben/common-ui';
-
 import type { VxeGridProps } from '#/adapter/vxe-table';
 
 import { ref } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 
-import { NButton, NPopconfirm, NPopover, NTag, NText } from 'naive-ui';
+import {
+  NButton,
+  NCard,
+  NGrid,
+  NGridItem,
+  NInput,
+  NPopconfirm,
+  NTag,
+  NText,
+  NTooltip,
+} from 'naive-ui';
 
 import { message } from '#/adapter/naive';
+import { useVbenForm } from '#/adapter/form';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { fetchClosePush, fetchDeletePush, fetchPushList } from '#/api';
 import { fetchSendBye } from '#/api/core/gb';
@@ -18,6 +27,7 @@ import {
   antdDelete,
   antdDisconnect,
   antdEdit,
+  MdiRefresh,
   MsPlay,
   SecurityIcon,
 } from '#/icons/index';
@@ -28,116 +38,195 @@ import PlayerComponent from '../player/index.vue';
 import StreamPushFormModal from './components/stream-push-form-modal.vue';
 
 interface RowType {
-  category: string;
-  color: string;
-  id: string;
-  price: string;
-  productName: string;
-  releaseDate: string;
+  [key: string]: any;
 }
+
 const tenantCodePrefix = ref(getStreamPrefix());
 const types = ref();
-const formOptions: VbenFormProps = {
-  // 默认展开
-  collapsed: true,
+
+/** 统计（基于当前页） */
+const stats = ref({ total: 0, online: 0, viewers: 0 });
+
+/** 查询区：默认折叠 */
+const filtersExpanded = ref(false);
+const quickName = ref('');
+const queryParams = ref<Record<string, any>>({});
+
+const typesOptions = [
+  { label: '全部类型', value: '' },
+  { label: 'RTP', value: 'rtp' },
+  { label: 'Proxy', value: 'proxy' },
+  { label: 'Live', value: 'live' },
+];
+const statusOptions = [
+  { label: '全部状态', value: '' },
+  { label: '正在推流', value: 'online' },
+  { label: '暂未推流', value: 'offline' },
+];
+
+const [SearchForm, searchFormApi] = useVbenForm({
+  showDefaultActions: false,
+  layout: 'vertical',
+  wrapperClass: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-1',
+  commonConfig: { componentProps: { class: 'w-full' } },
   schema: [
     {
       component: 'Input',
       fieldName: 'name',
-      componentProps: {
-        placeholder: '请输入名称',
-      },
       label: '名称',
+      componentProps: { placeholder: '请输入名称', clearable: true },
+    },
+    {
+      component: 'Input',
+      fieldName: 'app',
+      label: '应用名',
+      componentProps: { placeholder: '请输入应用名', clearable: true },
+    },
+    {
+      component: 'Input',
+      fieldName: 'stream',
+      label: '流地址',
+      componentProps: { placeholder: '请输入流标识', clearable: true },
+    },
+    {
+      component: 'Select',
+      fieldName: 'status',
+      label: '推流状态',
+      componentProps: { options: statusOptions },
+    },
+    {
+      component: 'Select',
+      fieldName: 'types',
+      label: '推流类型',
+      componentProps: { options: typesOptions },
+    },
+    {
+      component: 'Input',
+      fieldName: 'schema',
+      label: '推流方式',
+      componentProps: { placeholder: '请输入推流协议', clearable: true },
+    },
+    {
+      component: 'Input',
+      fieldName: 'originTypeStr',
+      label: '产生源类型',
+      componentProps: { placeholder: '请输入产生源类型', clearable: true },
     },
   ],
-  // 控制表单是否显示折叠按钮
-  showCollapseButton: true,
-  // 按下回车时是否提交表单
-  submitOnEnter: false,
-};
+});
+
+function handleQuickSearch() {
+  queryParams.value = { name: quickName.value || undefined };
+  gridApi.query();
+}
+
+async function handleSearch() {
+  const values: Record<string, any> = await searchFormApi.getValues();
+  queryParams.value = Object.fromEntries(
+    Object.entries(values).filter(
+      ([, v]) => v !== '' && v !== undefined && v !== null,
+    ),
+  );
+  gridApi.query();
+}
+
+async function handleReset() {
+  await searchFormApi.resetForm();
+  quickName.value = '';
+  queryParams.value = {};
+  gridApi.query();
+}
+
+async function toggleFilters() {
+  if (filtersExpanded.value) {
+    const values: Record<string, any> = await searchFormApi.getValues();
+    quickName.value = values.name ?? '';
+  } else {
+    await searchFormApi.setValues({ name: quickName.value });
+  }
+  filtersExpanded.value = !filtersExpanded.value;
+}
+
 const gridOptions: VxeGridProps<RowType> = {
   columns: [
-    { title: '序号', type: 'seq', width: 50, fixed: 'left' },
+    { title: '序号', type: 'seq', width: 56, fixed: 'left' },
     {
       title: '名称',
-      width: 300,
       field: 'name',
+      minWidth: 180,
       fixed: 'left',
       slots: { default: 'name' },
     },
     {
       field: 'app',
       title: '应用名',
-      width: 200,
+      minWidth: 130,
       slots: { default: 'app' },
     },
     {
       field: 'stream',
       title: '流地址',
-      width: 380,
+      minWidth: 200,
       slots: { default: 'stream' },
     },
     {
       field: 'status',
       title: '状态',
-      width: 100,
+      width: 110,
       slots: { default: 'status' },
     },
-
     {
       field: 'totalReaderCount',
       title: '观看人数',
-      width: 100,
+      width: 110,
+      slots: { default: 'totalReaderCount' },
     },
     {
       field: 'bytesSpeed',
       title: '速度',
-      width: 150,
+      minWidth: 130,
     },
     {
       field: 'schema',
       title: '推流方式',
-      width: 100,
+      width: 120,
       slots: { default: 'schema' },
     },
     {
       field: 'originTypeStr',
       title: '产生源类型',
-      width: 100,
+      minWidth: 140,
     },
-
     {
       field: 'aliveSecond',
       title: '持续时间',
-
+      width: 130,
       slots: { default: 'aliveSecond' },
-
-      width: 300,
     },
     {
       field: 'pushAt',
       title: '最近推流时间',
       formatter: 'formatDateTime',
-      width: 300,
+      minWidth: 170,
     },
     {
       field: 'createAt',
       title: '创建时间',
       formatter: 'formatDateTime',
-      width: 300,
+      minWidth: 170,
     },
     {
       field: 'updateAt',
       title: '更新时间',
       formatter: 'formatDateTime',
-      width: 300,
+      minWidth: 170,
     },
     {
       field: 'action',
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 200,
+      width: 210,
     },
   ],
   height: 'auto',
@@ -151,23 +240,23 @@ const gridOptions: VxeGridProps<RowType> = {
       total: 'total',
     },
     ajax: {
-      query: async ({ page }, formValues) => {
+      query: async ({ page }) => {
         try {
           loading(true);
-
-          // if (formValues && formValues.isTrusted) {
-          //   formValues = {};
-          // }
-          return await fetchPushList({
+          const res: any = await fetchPushList({
             pi: page.currentPage,
             ps: page.pageSize,
-            ...formValues,
+            ...queryParams.value,
           });
+          const rows = res?.data ?? [];
+          stats.value = {
+            total: res?.total ?? rows.length,
+            online: rows.filter((r: any) => r.status === 'online').length,
+            viewers: rows.reduce((sum: number, r: any) => sum + (Number(r.totalReaderCount) || 0), 0),
+          };
+          return { data: rows, total: res?.total ?? rows.length };
         } finally {
-          //
-          setTimeout(() => {
-            loading(false);
-          }, 200);
+          setTimeout(() => loading(false), 200);
         }
       },
     },
@@ -176,34 +265,28 @@ const gridOptions: VxeGridProps<RowType> = {
     custom: true,
     export: true,
     import: false,
-    refresh: false,
+    refresh: true,
     zoom: true,
   },
 };
 
-const [Grid, gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
+const [Grid, gridApi] = useVbenVxeGrid({ gridOptions });
 
 function loading(params: boolean) {
   gridApi.setLoading(params);
 }
 
 const [streamModal, streamModalAPI] = useVbenModal({
-  // 连接抽离的组件
   connectedComponent: StreamPushFormModal,
   onOpenChange: (open) => {
-    if (!open) {
-      // 接收子组件消息
-      const d = streamModalAPI.getData();
-      if (d.refresh) {
-        gridApi.reload();
-      }
+    if (!open && streamModalAPI.getData()?.refresh) {
+      gridApi.reload();
     }
   },
 });
 
 function edit(item: any) {
   streamModalAPI.setState({ title: `编辑【${item.name}】` });
-
   streamModalAPI.setData({ operator: 'edit', ...item });
   streamModalAPI.open();
 }
@@ -219,15 +302,12 @@ async function deleteItem(id: string) {
   }
 }
 
-// 播放器model
-
+// 播放器 modal
 const [playerModal, playerModalAPI] = useVbenModal({
-  // 连接抽离的组件
   draggable: true,
   footer: false,
 });
 
-// const state = playerModalAPI.useStore();
 const item = ref();
 const title = ref();
 function openPlayer(i: any) {
@@ -236,17 +316,13 @@ function openPlayer(i: any) {
   types.value = i.app;
   playerModalAPI.open();
 }
-// watch(state, (_msg) => {
-//   playerHight.value = state.value.fullscreen ? 600 : 300;
-// });
 
-async function closePlayer(item: any) {
+async function closePlayer(row: any) {
   loading(true);
   try {
-    //  loading(true);
-    await (item.app === 'rtp'
-      ? fetchSendBye(item.relevanceId)
-      : fetchClosePush(item.id));
+    await (row.app === 'rtp'
+      ? fetchSendBye(row.relevanceId)
+      : fetchClosePush(row.id));
     gridApi.query();
     message.success('操作成功');
   } finally {
@@ -254,128 +330,228 @@ async function closePlayer(item: any) {
   }
 }
 
-// 播放成功回调，修改状态为0
 function playSuccess(_id: string) {
-  // const data = gridApi.grid.getData();
-  // const item = data.find((item) => item.id === id);
-  // if (item && item.status === '1') {
-  //   item.status = '0';
-  // }
+  // ignore
+}
+
+async function copy(text: string) {
+  await copyToClipboard(text);
+  message.success('复制成功');
 }
 </script>
 
 <template>
-  <Page auto-content-height>
-    <Grid table-title="推流列表" table-title-help="提示">
-      <template #name="{ row }">
-        <NText type="info">
-          {{ row.name }}
-        </NText>
-      </template>
+  <Page auto-content-height content-class="flex flex-col">
+    <!-- 渐变身份卡 -->
+    <div
+      class="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-5 py-3.5 text-white shadow-sm shrink-0"
+    >
+      <span class="icon-[mdi--upload-network-outline] text-2xl opacity-90"></span>
+      <div class="min-w-0 flex-1">
+        <div class="text-base font-semibold">推流代理管理</div>
+        <div class="mt-0.5 text-xs text-white/80">
+          统一管理向 ZLM 媒体服务推送视频流的任务与实时状态
+        </div>
+      </div>
+      <span class="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-medium">
+        共 {{ stats.total }} 条推流
+      </span>
+      <NButton
+        size="small"
+        class="!border-white/40 !bg-white/10 !text-white shrink-0"
+        @click="gridApi.query()"
+      >
+        <template #icon><MdiRefresh /></template>
+        <span class="text-white">刷新</span>
+      </NButton>
+    </div>
 
-      <template #app="{ row }">
-        <NTag round size="small" type="info">
-          {{ row.app }}
-        </NTag>
-      </template>
+    <!-- 统计卡片 -->
+    <NGrid :cols="4" :x-gap="12" :y-gap="12" class="mb-3 shrink-0">
+      <NGridItem>
+        <NCard size="small" class="stat-card stat-total">
+          <div class="stat-card-inner">
+            <div class="stat-badge"><span class="icon-[mdi--format-list-bulleted]"></span></div>
+            <div class="stat-content">
+              <div class="stat-label">推流总数</div>
+              <div class="stat-value">{{ stats.total }}</div>
+            </div>
+          </div>
+        </NCard>
+      </NGridItem>
+      <NGridItem>
+        <NCard size="small" class="stat-card stat-online">
+          <div class="stat-card-inner">
+            <div class="stat-badge"><span class="icon-[mdi--check-circle-outline]"></span></div>
+            <div class="stat-content">
+              <div class="stat-label">正在推流<span class="stat-scope">本页</span></div>
+              <div class="stat-value">{{ stats.online }}</div>
+            </div>
+          </div>
+        </NCard>
+      </NGridItem>
+      <NGridItem>
+        <NCard size="small" class="stat-card stat-viewers">
+          <div class="stat-card-inner">
+            <div class="stat-badge"><span class="icon-[mdi--eye-outline]"></span></div>
+            <div class="stat-content">
+              <div class="stat-label">观看人数<span class="stat-scope">本页</span></div>
+              <div class="stat-value">{{ stats.viewers }}</div>
+            </div>
+          </div>
+        </NCard>
+      </NGridItem>
+      <NGridItem>
+        <NCard size="small" class="stat-card stat-help">
+          <div class="stat-card-inner">
+            <div class="stat-badge"><span class="icon-[mdi--information-outline]"></span></div>
+            <div class="stat-content">
+              <div class="stat-label">状态说明</div>
+              <div class="stat-hint">实时同步</div>
+            </div>
+          </div>
+        </NCard>
+      </NGridItem>
+    </NGrid>
 
-      <template #stream="{ row }">
-        <NTag round size="small" type="info">
-          {{
-            row.app === 'rtp'
-              ? row.stream
-              : row.stream.slice(tenantCodePrefix.length)
-          }}
-        </NTag>
-      </template>
-      <template #url="{ row }">
-        <NText type="info" @click="copyToClipboard(row.url)">
-          {{ row.url }}
-        </NText>
-      </template>
+    <!-- 查询区（默认折叠） -->
+    <div
+      class="mb-3 rounded-xl border border-gray-200/80 bg-gray-50/40 p-3.5 dark:border-gray-700 dark:bg-gray-900/30 shrink-0"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-sm font-semibold">
+          <span class="icon-[mdi--magnify] text-primary"></span>
+          筛选条件
+          <NTag v-if="!filtersExpanded" size="small" round :bordered="false" type="info">常用</NTag>
+          <NTag v-else size="small" round :bordered="false" type="success">全部条件</NTag>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <NInput
+            v-if="!filtersExpanded"
+            v-model:value="quickName"
+            size="small"
+            placeholder="输入名称快速查询"
+            clearable
+            class="!w-[220px]"
+            @keyup.enter="handleQuickSearch"
+          />
+          <NButton size="small" @click="handleReset">
+            <template #icon><span class="icon-[mdi--restore]"></span></template>
+            重置
+          </NButton>
+          <NButton size="small" type="primary" @click="filtersExpanded ? handleSearch() : handleQuickSearch()">
+            <template #icon><span class="icon-[mdi--magnify]"></span></template>
+            查询
+          </NButton>
+          <NButton size="small" quaternary @click="toggleFilters">
+            <template #icon>
+              <span :class="filtersExpanded ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]'"></span>
+            </template>
+            {{ filtersExpanded ? '收起' : '展开' }}
+          </NButton>
+        </div>
+      </div>
+      <div v-show="filtersExpanded" class="mt-3">
+        <SearchForm />
+      </div>
+    </div>
 
-      <template #status="{ row }">
-        <NTag v-if="row.status === 'online'" round size="small" type="success">
-          正在推流
-        </NTag>
-        <NTag v-if="row.status === 'offline'" round size="small" type="error">
-          暂未推流
-        </NTag>
-      </template>
+    <!-- 表格 -->
+    <div class="min-h-0 flex-1">
+      <Grid table-title="推流列表" table-title-help="状态、观看人数与速度由 ZLM 媒体服务实时同步">
+        <template #name="{ row }">
+          <div class="flex items-center gap-1.5">
+            <span class="icon-[mdi--upload-network-outline] text-primary"></span>
+            <NText strong>{{ row.name }}</NText>
+          </div>
+        </template>
 
-      <template #schema="{ row }">
-        <NTag round size="small" type="primary">
-          {{ row.schema }}
-        </NTag>
-      </template>
-      <template #aliveSecond="{ row }">
-        <NTag round size="small" type="primary">
-          {{
-            formatDuration(dayjs.duration(row.aliveSecond, 'seconds')) || '0'
-          }}
-        </NTag>
-      </template>
+        <template #app="{ row }">
+          <NTag round size="small" type="info" :bordered="false">{{ row.app }}</NTag>
+        </template>
 
-      <template #action="{ row }">
-        <NPopover trigger="hover">
-          <template #trigger>
-            <NButton circle quaternary type="primary" @click="openPlayer(row)">
-              <template #icon>
-                <MsPlay />
-              </template>
-            </NButton>
-          </template>
-          <span>播放流</span>
-        </NPopover>
-        <NPopover trigger="hover">
-          <template #trigger>
-            <NButton
-              circle
-              quaternary
-              type="primary"
-              @click="copyToClipboard(row.secret)"
-            >
-              <template #icon>
-                <SecurityIcon />
-              </template>
-            </NButton>
-          </template>
-          <span>复制鉴权码</span>
-        </NPopover>
-        <NPopover trigger="hover">
-          <template #trigger>
-            <NPopconfirm @positive-click="closePlayer(row)">
+        <template #stream="{ row }">
+          <NTag round size="small" type="info" :bordered="false" class="cursor-pointer" @click="copy(row.stream)">
+            {{ row.app === 'rtp' ? row.stream : row.stream?.slice(tenantCodePrefix.length) }}
+          </NTag>
+        </template>
+
+        <template #status="{ row }">
+          <NTag :type="row.status === 'online' ? 'success' : 'error'" size="small" round :bordered="false">
+            <template #icon>
+              <span class="status-dot" :style="{ backgroundColor: row.status === 'online' ? '#18a058' : '#d03050' }"></span>
+            </template>
+            {{ row.status === 'online' ? '正在推流' : '暂未推流' }}
+          </NTag>
+        </template>
+
+        <template #totalReaderCount="{ row }">
+          <NTag :type="row.totalReaderCount > 0 ? 'success' : 'default'" size="small" round :bordered="false">
+            {{ row.totalReaderCount ?? 0 }}
+          </NTag>
+        </template>
+
+        <template #schema="{ row }">
+          <NTag round size="small" type="primary" :bordered="false">{{ row.schema }}</NTag>
+        </template>
+
+        <template #aliveSecond="{ row }">
+          <NTag round size="small" type="primary" :bordered="false">
+            {{ formatDuration(dayjs.duration(row.aliveSecond, 'seconds')) || '0' }}
+          </NTag>
+        </template>
+
+        <template #action="{ row }">
+          <div class="flex items-center gap-1">
+            <NTooltip trigger="hover">
               <template #trigger>
-                <NButton circle quaternary type="primary">
-                  <template #icon>
-                    <antdDisconnect />
-                  </template>
+                <NButton circle quaternary size="small" type="primary" @click="openPlayer(row)">
+                  <template #icon><MsPlay /></template>
                 </NButton>
               </template>
-              确定关闭推流吗？
-            </NPopconfirm>
-          </template>
-          <span>关闭推流</span>
-        </NPopover>
-
-        <NButton circle quaternary type="primary" @click="edit(row)">
-          <template #icon>
-            <antdEdit />
-          </template>
-        </NButton>
-
-        <NPopconfirm @positive-click="deleteItem(row.id)">
-          <template #trigger>
-            <NButton circle quaternary type="error">
-              <template #icon>
-                <antdDelete />
+              播放流
+            </NTooltip>
+            <NTooltip trigger="hover">
+              <template #trigger>
+                <NButton circle quaternary size="small" type="info" @click="copy(row.secret)">
+                  <template #icon><SecurityIcon /></template>
+                </NButton>
               </template>
-            </NButton>
-          </template>
-          确定要删除吗？
-        </NPopconfirm>
-      </template>
-    </Grid>
+              复制鉴权码
+            </NTooltip>
+            <NTooltip trigger="hover">
+              <template #trigger>
+                <NPopconfirm @positive-click="closePlayer(row)">
+                  <template #trigger>
+                    <NButton circle quaternary size="small" type="warning">
+                      <template #icon><antdDisconnect /></template>
+                    </NButton>
+                  </template>
+                  确定关闭推流吗？
+                </NPopconfirm>
+              </template>
+              关闭推流
+            </NTooltip>
+            <NTooltip trigger="hover">
+              <template #trigger>
+                <NButton circle quaternary size="small" type="primary" @click="edit(row)">
+                  <template #icon><antdEdit /></template>
+                </NButton>
+              </template>
+              编辑
+            </NTooltip>
+            <NPopconfirm @positive-click="deleteItem(row.id)">
+              <template #trigger>
+                <NButton circle quaternary size="small" type="error">
+                  <template #icon><antdDelete /></template>
+                </NButton>
+              </template>
+              确定要删除吗？
+            </NPopconfirm>
+          </div>
+        </template>
+      </Grid>
+    </div>
 
     <streamModal />
 
@@ -388,3 +564,80 @@ function playSuccess(_id: string) {
     </playerModal>
   </Page>
 </template>
+
+<style scoped>
+.stat-card {
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(var(--stat-rgb), 0.1), rgba(var(--stat-rgb), 0.02));
+  border: 1px solid rgba(var(--stat-rgb), 0.16);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(var(--stat-rgb), 0.16);
+}
+.stat-card-inner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 46px;
+}
+.stat-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(var(--stat-rgb), 0.14);
+  color: rgb(var(--stat-rgb));
+  flex-shrink: 0;
+}
+.stat-badge span {
+  font-size: 24px;
+  line-height: 1;
+}
+.stat-content {
+  min-width: 0;
+}
+.stat-label {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+.stat-scope {
+  margin-left: 6px;
+  font-size: 10px;
+  opacity: 0.7;
+}
+.stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+}
+.stat-hint {
+  font-size: 18px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.stat-total {
+  --stat-rgb: 24, 160, 88;
+}
+.stat-online {
+  --stat-rgb: 32, 128, 240;
+}
+.stat-viewers {
+  --stat-rgb: 124, 58, 237;
+}
+.stat-help {
+  --stat-rgb: 240, 160, 0;
+}
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+</style>
