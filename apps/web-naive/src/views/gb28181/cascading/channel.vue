@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { VbenFormProps } from '@vben/common-ui';
+
 import type { VxeGridProps } from '#/adapter/vxe-table';
 
 import { computed, nextTick, ref } from 'vue';
@@ -74,9 +75,21 @@ const platformInfo = computed(
       (p: any) => String(p.id) === String(platformId.value),
     ) ?? {},
 );
-const registerStatus = computed(() =>
-  platformInfo.value.enabled === false ? '已停用' : '离线',
-);
+/** 顶部平台注册状态：由后端列表接口下发真实 sipclient 运行态，仅做中文映射 */
+const registerStatusMap: Record<string, { text: string; type: string }> = {
+  online: { text: '在线', type: 'success' },
+  offline: { text: '离线', type: 'error' },
+  registering: { text: '注册中', type: 'warning' },
+  error: { text: '异常', type: 'error' },
+  disabled: { text: '已停用', type: 'default' },
+};
+
+const registerStatus = computed(() => {
+  const code =
+    platformInfo.value.registerStatus ||
+    (platformInfo.value.enabled === false ? 'disabled' : 'offline');
+  return registerStatusMap[code] ?? { text: '离线', type: 'error' };
+});
 
 /** 加载平台列表；无 query 时默认选中第一个 */
 async function loadPlatformList() {
@@ -88,7 +101,7 @@ async function loadPlatformList() {
     );
     if (matched) {
       platformId.value = matched.id;
-    } else if (platformList.value.length) {
+    } else if (platformList.value.length > 0) {
       platformId.value = platformList.value[0].id;
     }
   } catch {
@@ -101,7 +114,7 @@ function handlePlatformChange() {
 }
 
 /** 默认展示已共享通道 */
-const activeTab = ref<'unshared' | 'shared'>('shared');
+const activeTab = ref<'shared' | 'unshared'>('shared');
 const sharedCount = ref(0);
 const unsharedCount = ref(0);
 
@@ -113,7 +126,11 @@ async function loadCounts() {
   }
   try {
     const [sharedRes, unsharedRes]: any[] = await Promise.all([
-      fetchCascadingChannelPageList({ pi: 1, ps: 1, platformId: platformId.value }),
+      fetchCascadingChannelPageList({
+        pi: 1,
+        ps: 1,
+        platformId: platformId.value,
+      }),
       fetchCascadingUnsharedChannelPageList({
         pi: 1,
         ps: 1,
@@ -127,7 +144,7 @@ async function loadCounts() {
   }
 }
 
-function switchTab(tab: 'unshared' | 'shared') {
+function switchTab(tab: 'shared' | 'unshared') {
   activeTab.value = tab;
   nextTick(() => {
     const tables = [gridApi.grid, sharedGridApi.grid] as any[];
@@ -183,24 +200,69 @@ const unsharedFormOptions: VbenFormProps = {
 };
 
 function onlineTag(status: string) {
-  return status === 'ONLINE' ? 'success' : status === 'OFFLINE' ? 'error' : 'default';
+  return status === 'ONLINE'
+    ? 'success'
+    : status === 'OFFLINE'
+      ? 'error'
+      : 'default';
 }
 
 function onlineText(status: string) {
   return status === 'ONLINE' ? '在线' : status === 'OFFLINE' ? '离线' : '未知';
 }
 
+/** 目录推送状态：后端枚举值翻译成中文，与筛选下拉保持一致 */
+const pushStatusTextMap: Record<string, string> = {
+  PENDING: '待推送',
+  PUSHING: '推送中',
+  SUCCESS: '推送成功',
+  FAILED: '推送失败',
+  DELETING: '待删除',
+};
+
+function pushStatusText(status: string) {
+  return pushStatusTextMap[status] ?? status ?? '-';
+}
+
+function pushStatusTag(status: string) {
+  if (status === 'SUCCESS') return 'success';
+  if (status === 'FAILED') return 'error';
+  if (status === 'DELETING') return 'default';
+  return 'warning';
+}
+
 const unsharedGridOptions: VxeGridProps = {
   columns: [
     { type: 'checkbox', width: 50, fixed: 'left' },
     { title: '序号', type: 'seq', width: 60 },
-    { title: '设备名称', field: 'deviceName', minWidth: 140, slots: { default: 'deviceName' } },
+    {
+      title: '设备名称',
+      field: 'deviceName',
+      minWidth: 140,
+      slots: { default: 'deviceName' },
+    },
     { title: '通道名称', field: 'channelName', minWidth: 160 },
     { title: '本地通道编号', field: 'channelCode', minWidth: 190 },
-    { title: '视频来源', field: 'sourceTypeLabel', width: 130, slots: { default: 'sourceType' } },
+    {
+      title: '视频来源',
+      field: 'sourceTypeLabel',
+      width: 130,
+      slots: { default: 'sourceType' },
+    },
     { title: '媒体服务器', field: 'mediaServer', minWidth: 130 },
-    { title: '在线状态', field: 'onlineStatus', width: 110, slots: { default: 'status' } },
-    { title: '操作', field: 'action', fixed: 'right', width: 100, slots: { default: 'action' } },
+    {
+      title: '在线状态',
+      field: 'onlineStatus',
+      width: 110,
+      slots: { default: 'status' },
+    },
+    {
+      title: '操作',
+      field: 'action',
+      fixed: 'right',
+      width: 100,
+      slots: { default: 'action' },
+    },
   ],
   height: 'auto',
   keepSource: true,
@@ -272,14 +334,45 @@ const sharedGridOptions: VxeGridProps = {
     { title: '序号', type: 'seq', width: 60 },
     { title: '本地通道名称', field: 'localChannelName', minWidth: 150 },
     { title: '本地通道编号', field: 'localChannelCode', minWidth: 180 },
-    { title: '视频来源', field: 'sourceTypeLabel', width: 120, slots: { default: 'sourceType' } },
+    {
+      title: '视频来源',
+      field: 'sourceTypeLabel',
+      width: 120,
+      slots: { default: 'sourceType' },
+    },
     { title: '上级通道编号', field: 'channelCode', minWidth: 180 },
     { title: '上级通道名称', field: 'channelName', minWidth: 150 },
-    { title: '在线状态', field: 'onlineStatus', width: 100, slots: { default: 'status' } },
-    { title: '目录推送', field: 'pushStatus', width: 110, slots: { default: 'pushStatus' } },
-    { title: '最近推送', field: 'lastPushTime', width: 170, formatter: 'formatDateTime' },
-    { title: '是否启用', field: 'enabled', width: 100, slots: { default: 'sharedStatus' } },
-    { title: '操作', field: 'action', fixed: 'right', width: 220, slots: { default: 'sharedAction' } },
+    {
+      title: '在线状态',
+      field: 'onlineStatus',
+      width: 100,
+      slots: { default: 'status' },
+    },
+    {
+      title: '目录推送',
+      field: 'pushStatus',
+      width: 110,
+      slots: { default: 'pushStatus' },
+    },
+    {
+      title: '最近推送',
+      field: 'lastPushTime',
+      width: 170,
+      formatter: 'formatDateTime',
+    },
+    {
+      title: '是否启用',
+      field: 'enabled',
+      width: 100,
+      slots: { default: 'sharedStatus' },
+    },
+    {
+      title: '操作',
+      field: 'action',
+      fixed: 'right',
+      width: 220,
+      slots: { default: 'sharedAction' },
+    },
   ],
   height: 'auto',
   keepSource: true,
@@ -290,7 +383,11 @@ const sharedGridOptions: VxeGridProps = {
       query: async ({ page }, formValues) => {
         if (!platformId.value) return { data: [], total: 0 };
         const res: any = await fetchCascadingChannelPageList(
-          withPlatform({ pi: page.currentPage, ps: page.pageSize, ...formValues }),
+          withPlatform({
+            pi: page.currentPage,
+            ps: page.pageSize,
+            ...formValues,
+          }),
         );
         return { data: res?.data ?? [], total: Number(res?.total ?? 0) };
       },
@@ -362,7 +459,9 @@ function showBatchResult(result: any, action: string) {
       .slice(0, 3)
       .map((f: any) => `${f.channelName ?? f.sourceId}：${f.reason}`)
       .join('；');
-    message.warning(`${action}：成功 ${success} 条，失败 ${fail} 条。${reasons}`);
+    message.warning(
+      `${action}：成功 ${success} 条，失败 ${fail} 条。${reasons}`,
+    );
   } else {
     message.success(`${action}：成功 ${success} 条`);
   }
@@ -371,7 +470,7 @@ function showBatchResult(result: any, action: string) {
 /** 批量共享（勾选行） */
 async function shareBatch() {
   const rows = gridApi.grid.getCheckboxRecords();
-  if (!rows.length) {
+  if (rows.length === 0) {
     message.warning('请先勾选要共享的通道');
     return;
   }
@@ -420,13 +519,14 @@ const checkedDeviceKeys = ref<any[]>([]);
 async function openDeviceShare() {
   const res: any = await fetchCascadingUnsharedChannelPageList({
     pi: 1,
-    ps: 100000,
+    ps: 100_000,
     platformId: platformId.value,
   });
   const channels = res?.data ?? [];
   const map = new Map<string, any>();
   channels.forEach((ch: any) => {
-    const key = ch.deviceCode || ch.deviceName || `${ch.sourceType}_${ch.sourceId}`;
+    const key =
+      ch.deviceCode || ch.deviceName || `${ch.sourceType}_${ch.sourceId}`;
     if (!map.has(key)) {
       map.set(key, {
         label: `${ch.deviceName || '无设备'}（${ch.sourceTypeLabel}）`,
@@ -448,7 +548,7 @@ async function openDeviceShare() {
 }
 
 async function doDeviceShare() {
-  if (!checkedDeviceKeys.value.length) {
+  if (checkedDeviceKeys.value.length === 0) {
     message.warning('请先勾选设备');
     return;
   }
@@ -459,7 +559,7 @@ async function doDeviceShare() {
       channels.push(...group.children.map((c: any) => c.raw));
     }
   });
-  if (!channels.length) {
+  if (channels.length === 0) {
     message.warning('所选设备下没有可共享的通道');
     return;
   }
@@ -502,7 +602,7 @@ async function shareAll() {
 
 // ===== 已共享操作 =====
 async function removeShared(ids: any[]) {
-  if (!ids.length) {
+  if (ids.length === 0) {
     message.warning('请先勾选要取消共享的通道');
     return;
   }
@@ -524,11 +624,11 @@ async function unshareAll() {
   try {
     const res: any = await fetchCascadingChannelPageList({
       pi: 1,
-      ps: 100000,
+      ps: 100_000,
       platformId: platformId.value,
     });
     const ids = (res?.data ?? []).map((c: any) => c.id);
-    if (ids.length) await removeShared(ids);
+    if (ids.length > 0) await removeShared(ids);
   } catch {
     message.error('取消共享失败');
   }
@@ -546,12 +646,14 @@ async function toggleEnabled(row: any) {
 
 async function repushSelected() {
   const rows = sharedGridApi.grid.getCheckboxRecords();
-  if (!rows.length) {
+  if (rows.length === 0) {
     message.warning('请先勾选要重新推送的通道');
     return;
   }
   try {
-    const res: any = await fetchRepushCascadingCatalog(rows.map((r: any) => r.id));
+    const res: any = await fetchRepushCascadingCatalog(
+      rows.map((r: any) => r.id),
+    );
     showBatchResult(res, '重新推送目录');
   } catch {
     message.error('重新推送目录失败');
@@ -567,7 +669,7 @@ function showDetail(row: any) {
       `视频来源：${row.sourceTypeLabel ?? row.sourceType ?? '-'}`,
       `上级通道：${row.channelName ?? '-'}（${row.channelCode ?? '-'}）`,
       `在线状态：${onlineText(row.onlineStatus)}`,
-      `目录推送：${row.pushStatus ?? '-'}`,
+      `目录推送：${pushStatusText(row.pushStatus)}`,
       `最近推送：${row.lastPushTime ?? '-'}`,
     ].join('\n'),
   });
@@ -587,24 +689,32 @@ loadPlatformList().then(() => {
 <template>
   <Page auto-content-height content-class="flex flex-col">
     <!-- 顶部平台概览 -->
-    <NCard size="small" class="mb-3 shrink-0 platform-header">
-      <div class="flex items-center gap-4 flex-wrap">
+    <NCard size="small" class="platform-header mb-3 shrink-0">
+      <div class="flex flex-wrap items-center gap-4">
         <div class="platform-badge">
           <span class="icon-[mdi--server-network]"></span>
         </div>
         <div class="min-w-0 flex-1">
           <div class="platform-caption">当前上级平台</div>
-          <div class="platform-title">{{ platformInfo.name || '未选择平台' }}</div>
+          <div class="platform-title">
+            {{ platformInfo.name || '未选择平台' }}
+          </div>
           <div class="platform-meta">
             <span>平台编号：{{ platformInfo.platformId || '-' }}</span>
             <span class="mx-2 opacity-40">|</span>
             <span class="inline-flex items-center gap-1">
-              注册状态：<NTag :type="registerStatus === '已停用' ? 'default' : 'error'" size="small" round :bordered="false">{{ registerStatus }}</NTag>
+              注册状态：<NTag
+                :type="registerStatus.type as any"
+                size="small"
+                round
+                :bordered="false"
+                >{{ registerStatus.text }}</NTag
+              >
             </span>
           </div>
         </div>
         <div class="platform-switch">
-          <div class="text-xs opacity-70 mb-1">切换平台</div>
+          <div class="mb-1 text-xs opacity-70">切换平台</div>
           <NSelect
             v-model:value="platformId"
             :options="platformOptions"
@@ -614,10 +724,10 @@ loadPlatformList().then(() => {
             @update:value="handlePlatformChange"
           />
         </div>
-        <div class="flex items-center gap-5 platform-stats">
+        <div class="platform-stats flex items-center gap-5">
           <div class="text-center">
             <div class="text-xs opacity-70">已共享通道</div>
-            <div class="text-xl font-bold text-primary">{{ sharedCount }}</div>
+            <div class="text-primary text-xl font-bold">{{ sharedCount }}</div>
           </div>
           <div class="text-center">
             <div class="text-xs opacity-70">未共享通道</div>
@@ -631,7 +741,7 @@ loadPlatformList().then(() => {
     </NCard>
 
     <NAlert type="info" :bordered="false" class="mb-3 shrink-0">
-      通道来自 GB28181 RTP、Proxy、Live 三种来源，通过来源类型与记录 ID 关联本地通道；共享信息与目录信息独立维护，不改变原始通道档案。
+      共享信息与目录信息独立维护，不改变原始通道档案。
     </NAlert>
 
     <!-- 视图切换：分段标签 -->
@@ -673,15 +783,34 @@ loadPlatformList().then(() => {
 
     <div class="channel-panes flex min-h-0 flex-1 flex-col">
       <!-- 已共享通道 -->
-      <div v-show="activeTab === 'shared'" class="channel-pane flex min-h-0 flex-1 flex-col">
+      <div
+        v-show="activeTab === 'shared'"
+        class="channel-pane flex min-h-0 flex-1 flex-col"
+      >
         <SharedGrid table-title="已共享通道列表">
           <template #toolbar-tools>
             <div class="flex gap-2">
-              <NButton size="small" quaternary type="primary" @click="repushSelected">重新推送目录</NButton>
-              <NButton size="small" quaternary type="error" @click="unshareSelected">批量取消共享</NButton>
+              <NButton
+                size="small"
+                quaternary
+                type="primary"
+                @click="repushSelected"
+              >
+                重新推送目录
+              </NButton>
+              <NButton
+                size="small"
+                quaternary
+                type="error"
+                @click="unshareSelected"
+              >
+                批量取消共享
+              </NButton>
               <NPopconfirm @positive-click="unshareAll">
                 <template #trigger>
-                  <NButton size="small" quaternary type="error">全部取消共享</NButton>
+                  <NButton size="small" quaternary type="error">
+                    全部取消共享
+                  </NButton>
                 </template>
                 确定取消该平台下所有通道共享吗？
               </NPopconfirm>
@@ -693,32 +822,60 @@ loadPlatformList().then(() => {
             </NTag>
           </template>
           <template #status="{ row }">
-            <NTag :type="onlineTag(row.onlineStatus)" size="small" round :bordered="false">
+            <NTag
+              :type="onlineTag(row.onlineStatus)"
+              size="small"
+              round
+              :bordered="false"
+            >
               {{ onlineText(row.onlineStatus) }}
             </NTag>
           </template>
           <template #pushStatus="{ row }">
             <NTag
-              :type="row.pushStatus === 'SUCCESS' ? 'success' : row.pushStatus === 'FAILED' ? 'error' : 'warning'"
+              :type="pushStatusTag(row.pushStatus)"
               size="small"
               round
               :bordered="false"
             >
-              {{ row.pushStatus }}
+              {{ pushStatusText(row.pushStatus) }}
             </NTag>
           </template>
           <template #sharedStatus="{ row }">
-            <NTag :type="row.enabled !== false ? 'success' : 'default'" size="small" round :bordered="false">
+            <NTag
+              :type="row.enabled !== false ? 'success' : 'default'"
+              size="small"
+              round
+              :bordered="false"
+            >
               {{ row.enabled !== false ? '已共享' : '已停用' }}
             </NTag>
           </template>
           <template #sharedAction="{ row }">
             <div class="flex items-center gap-1">
-              <NButton size="small" quaternary type="primary" @click="showDetail(row)">详情</NButton>
-              <NButton size="small" quaternary type="primary" @click="toggleEnabled(row)">
+              <NButton
+                size="small"
+                quaternary
+                type="primary"
+                @click="showDetail(row)"
+              >
+                详情
+              </NButton>
+              <NButton
+                size="small"
+                quaternary
+                type="primary"
+                @click="toggleEnabled(row)"
+              >
                 {{ row.enabled !== false ? '停用' : '启用' }}
               </NButton>
-              <NButton circle quaternary size="small" type="primary" @click="openEditShared(row)">
+              <NButton
+                circle
+                quaternary
+                size="small"
+                type="primary"
+                @click="openEditShared(row)"
+              >
                 <template #icon><antdEdit /></template>
               </NButton>
               <NPopconfirm @positive-click="removeShared([row.id])">
@@ -735,14 +892,40 @@ loadPlatformList().then(() => {
       </div>
 
       <!-- 未共享通道 -->
-      <div v-show="activeTab === 'unshared'" class="channel-pane flex min-h-0 flex-1 flex-col">
+      <div
+        v-show="activeTab === 'unshared'"
+        class="channel-pane flex min-h-0 flex-1 flex-col"
+      >
         <Grid table-title="未共享通道列表">
           <template #toolbar-tools>
             <div class="flex gap-2">
-              <NButton size="small" quaternary type="primary" @click="shareBatch">批量共享</NButton>
-              <NButton size="small" quaternary type="primary" @click="shareByFilter">按筛选共享</NButton>
-              <NButton size="small" quaternary type="primary" @click="openDeviceShare">按设备共享</NButton>
-              <NButton size="small" quaternary type="primary" @click="shareAll">全部共享</NButton>
+              <NButton
+                size="small"
+                quaternary
+                type="primary"
+                @click="shareBatch"
+              >
+                批量共享
+              </NButton>
+              <NButton
+                size="small"
+                quaternary
+                type="primary"
+                @click="shareByFilter"
+              >
+                按筛选共享
+              </NButton>
+              <NButton
+                size="small"
+                quaternary
+                type="primary"
+                @click="openDeviceShare"
+              >
+                按设备共享
+              </NButton>
+              <NButton size="small" quaternary type="primary" @click="shareAll">
+                全部共享
+              </NButton>
             </div>
           </template>
           <template #deviceName="{ row }">
@@ -759,12 +942,24 @@ loadPlatformList().then(() => {
             </NTag>
           </template>
           <template #status="{ row }">
-            <NTag :type="onlineTag(row.onlineStatus)" size="small" round :bordered="false">
+            <NTag
+              :type="onlineTag(row.onlineStatus)"
+              size="small"
+              round
+              :bordered="false"
+            >
               {{ onlineText(row.onlineStatus) }}
             </NTag>
           </template>
           <template #action="{ row }">
-            <NButton size="small" quaternary type="primary" @click="shareOne(row)">共享</NButton>
+            <NButton
+              size="small"
+              quaternary
+              type="primary"
+              @click="shareOne(row)"
+            >
+              共享
+            </NButton>
           </template>
         </Grid>
       </div>
@@ -780,7 +975,9 @@ loadPlatformList().then(() => {
       class="w-[560px]"
       :bordered="false"
     >
-      <div class="mb-2 text-xs opacity-70">勾选设备后，将共享该设备下所有符合条件的通道</div>
+      <div class="mb-2 text-xs opacity-70">
+        勾选设备后，将共享该设备下所有符合条件的通道
+      </div>
       <NTree
         v-model:checked-keys="checkedDeviceKeys"
         :data="deviceTreeData"
@@ -802,48 +999,59 @@ loadPlatformList().then(() => {
 
 <style scoped>
 .platform-header {
-  background: linear-gradient(135deg, rgba(32, 128, 240, 0.08), rgba(32, 128, 240, 0.01));
-  border: 1px solid rgba(32, 128, 240, 0.16);
+  background: linear-gradient(
+    135deg,
+    rgb(32 128 240 / 8%),
+    rgb(32 128 240 / 1%)
+  );
+  border: 1px solid rgb(32 128 240 / 16%);
   border-radius: 12px;
 }
+
 .platform-badge {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 52px;
   height: 52px;
-  border-radius: 12px;
-  background: rgba(32, 128, 240, 0.14);
   color: #2080f0;
-  flex-shrink: 0;
+  background: rgb(32 128 240 / 14%);
+  border-radius: 12px;
 }
+
 .platform-badge span {
   font-size: 28px;
   line-height: 1;
 }
+
 .platform-caption {
+  margin-bottom: 2px;
   font-size: 12px;
   opacity: 0.7;
-  margin-bottom: 2px;
 }
+
 .platform-title {
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.3px;
 }
+
 .platform-meta {
+  margin-top: 4px;
   font-size: 12px;
   opacity: 0.75;
-  margin-top: 4px;
 }
+
 .platform-switch {
   padding-left: 20px;
-  border-left: 1px solid var(--n-border-color, rgba(32, 128, 240, 0.16));
+  border-left: 1px solid var(--n-border-color, rgb(32 128 240 / 16%));
 }
+
 .platform-stats {
   padding-left: 20px;
-  border-left: 1px solid var(--n-border-color, rgba(32, 128, 240, 0.16));
+  border-left: 1px solid var(--n-border-color, rgb(32 128 240 / 16%));
 }
 
 /* 视图切换：胶囊容器 + 图标 + 数量徽标（参考安全生产平台监测预警页） */
@@ -853,6 +1061,7 @@ loadPlatformList().then(() => {
   align-items: center;
   margin-bottom: 12px;
 }
+
 .channel-seg {
   display: inline-flex;
   gap: 4px;
@@ -863,6 +1072,7 @@ loadPlatformList().then(() => {
   border-radius: 12px;
   box-shadow: inset 0 1px 2px rgb(15 23 42 / 5%);
 }
+
 .channel-seg-item {
   display: inline-flex;
   gap: 8px;
@@ -881,14 +1091,17 @@ loadPlatformList().then(() => {
   border-radius: 9px;
   transition: all 0.2s ease;
 }
+
 .channel-seg-item:hover:not(.is-active) {
   color: #0f172a;
   background: rgb(255 255 255 / 75%);
 }
+
 .channel-seg-item:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
+
 .channel-seg-item.is-active {
   color: #fff;
   background: linear-gradient(135deg, #2563eb, #1d4ed8);
@@ -896,13 +1109,16 @@ loadPlatformList().then(() => {
   box-shadow: 0 4px 12px rgb(37 99 235 / 35%);
   transform: translateY(-1px);
 }
+
 .channel-seg-icon {
   display: inline-flex;
   font-size: 17px;
 }
+
 .channel-seg-label {
   white-space: nowrap;
 }
+
 .channel-seg-count {
   display: inline-flex;
   align-items: center;
@@ -918,10 +1134,12 @@ loadPlatformList().then(() => {
   border-radius: 10px;
   transition: all 0.2s ease;
 }
+
 .channel-seg-item.is-active .channel-seg-count {
   color: #fff;
   background: rgb(255 255 255 / 24%);
 }
+
 .channel-view-hint {
   font-size: 12px;
   color: #94a3b8;

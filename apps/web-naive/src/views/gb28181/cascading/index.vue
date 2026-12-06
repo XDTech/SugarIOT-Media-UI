@@ -133,12 +133,21 @@ async function toggleFilters() {
 }
 
 /**
- * 注册状态说明（需求）：在线 / 离线 / 注册中 / 已停用 / 异常
- * 真实注册状态依赖后端运行态接口；当前依据 enabled 派生展示为「已停用 / 离线」。
+ * 注册状态说明：在线 / 离线 / 注册中 / 异常 / 已停用
+ * 状态值由后端从 sipclient 会话（registerStatus）下发，这里只做中文与样式映射。
+ * 后端兼容兜底：未下发时按 enabled 派生，避免老数据展示为空。
  */
+const registerStatusMap: Record<string, { text: string; type: string; color: string }> = {
+  online: { text: '在线', type: 'success', color: '#18a058' },
+  offline: { text: '离线', type: 'error', color: '#d03050' },
+  registering: { text: '注册中', type: 'warning', color: '#f0a020' },
+  error: { text: '异常', type: 'error', color: '#d03050' },
+  disabled: { text: '已停用', type: 'default', color: '#909399' },
+};
+
 function getRegisterStatus(row: any): { text: string; type: string; color: string } {
-  if (row.enabled === false) return { text: '已停用', type: 'default', color: '#909399' };
-  return { text: '离线', type: 'error', color: '#d03050' };
+  const code = row.registerStatus || (row.enabled === false ? 'disabled' : 'offline');
+  return registerStatusMap[code] ?? { text: '离线', type: 'error', color: '#d03050' };
 }
 
 const gridOptions: VxeGridProps = {
@@ -236,16 +245,7 @@ const gridOptions: VxeGridProps = {
         let filtered = allRows.filter((row: any) => {
           if (f.name && !String(row.name || '').toLowerCase().includes(String(f.name).toLowerCase())) return false;
           if (f.platformId && !String(row.platformId || '').includes(String(f.platformId))) return false;
-          if (f.registerStatus) {
-            const map: Record<string, string> = {
-              online: '在线',
-              offline: '离线',
-              registering: '注册中',
-              error: '异常',
-              disabled: '已停用',
-            };
-            if (getRegisterStatus(row).text !== map[f.registerStatus]) return false;
-          }
+          if (f.registerStatus && row.registerStatus !== f.registerStatus) return false;
           if (f.enabled !== undefined && f.enabled !== null && f.enabled !== '') {
             const expect = f.enabled === 'true' || f.enabled === true;
             if (row.enabled !== expect) return false;
@@ -254,12 +254,13 @@ const gridOptions: VxeGridProps = {
         });
 
         // 统计基于全量（不受当前页影响），更符合"总览"语义
+        const statusOf = (r: any) => getRegisterStatus(r).text;
         stats.value = {
           total: allRows.length,
-          online: allRows.filter((r: any) => getRegisterStatus(r).text === '在线').length,
-          offline: allRows.filter((r: any) => getRegisterStatus(r).text === '离线').length,
+          online: allRows.filter((r: any) => statusOf(r) === '在线').length,
+          offline: allRows.filter((r: any) => statusOf(r) === '离线' || statusOf(r) === '异常').length,
           disabled: allRows.filter((r: any) => !r.enabled).length,
-          sharedChannels: 0, // TODO: 依赖共享通道统计接口
+          sharedChannels: allRows.reduce((sum: number, r: any) => sum + Number(r.channelCount || 0), 0),
         };
 
         // 手工分页

@@ -119,6 +119,36 @@ function resultText(value: string) {
   return value === 'FAIL' ? '失败' : value === 'SUCCESS' ? '成功' : '记录';
 }
 
+/** 注册状态码 → 中文，与上级平台列表保持一致 */
+const registerStatusMap: Record<string, { text: string; type: string }> = {
+  online: { text: '在线', type: 'success' },
+  offline: { text: '离线', type: 'error' },
+  registering: { text: '注册中', type: 'warning' },
+  error: { text: '异常', type: 'error' },
+  disabled: { text: '已停用', type: 'default' },
+};
+function registerStatusText(value: string) {
+  return registerStatusMap[value]?.text ?? value ?? '-';
+}
+function registerStatusTag(value: string) {
+  return registerStatusMap[value]?.type ?? 'default';
+}
+
+/** SIP 消息类型 → 中文 */
+const messageTypeMap: Record<string, string> = {
+  REGISTER: '注册',
+  MESSAGE: '消息',
+  RESPONSE: '响应',
+  NOTIFY: '通知',
+  INVITE: '邀请',
+  BYE: '结束',
+  ACK: '确认',
+  CANCEL: '取消',
+};
+function messageTypeText(value: string) {
+  return messageTypeMap[value] ?? value ?? '-';
+}
+
 const logColumns = [
   {
     title: '时间',
@@ -138,7 +168,12 @@ const logColumns = [
         { default: () => directionText(row.direction) },
       ),
   },
-  { title: '类型', key: 'messageType', width: 110 },
+  {
+    title: '类型',
+    key: 'messageType',
+    width: 110,
+    render: (row: any) => messageTypeText(row.messageType),
+  },
   { title: '事件', key: 'event', minWidth: 180 },
   {
     title: '结果',
@@ -233,8 +268,8 @@ function updateLogPageSize(size: number) {
                 <NCard title="注册状态" size="small">
                   <NDescriptions :column="1" size="small">
                     <NDescriptionsItem label="当前状态">
-                      <NTag :type="runtime.registerStatus === 'online' ? 'success' : 'default'" size="small">
-                        {{ runtime.registerStatus || '-' }}
+                      <NTag :type="registerStatusTag(runtime.registerStatus) as any" size="small">
+                        {{ registerStatusText(runtime.registerStatus) }}
                       </NTag>
                     </NDescriptionsItem>
                     <NDescriptionsItem label="最近注册时间">{{ runtime.lastRegisterTime || '-' }}</NDescriptionsItem>
@@ -337,7 +372,7 @@ function updateLogPageSize(size: number) {
 
   <NModal v-model:show="detailVisible" preset="card" title="SIP 报文详情" class="w-[720px]">
     <div class="mb-2 text-xs opacity-60">
-      {{ detailRow?.event }} · {{ detailRow?.messageType }} ·
+      {{ detailRow?.event }} · {{ messageTypeText(detailRow?.messageType) }} ·
       {{ detailRow?.createdAt ? moment(detailRow.createdAt).format('YYYY/MM/DD HH:mm:ss') : '' }}
     </div>
     <pre class="max-h-[55vh] overflow-auto whitespace-pre-wrap break-all text-xs">{{

@@ -11,10 +11,20 @@ export async function fetchDeviceList(form: any) {
 }
 
 /**
- * 按设备国标编号分页查询 SIP 通信日志（设备信息弹窗「日志」页签）
+ * 国标 SIP 通信日志多维分页查询（数据库分页）
+ * 设备台账传 deviceId，级联平台台账传 platformId
  */
 export async function fetchGbSipLogPageList(form: any) {
   return requestClient.get(`/gb/sip/log/page/list`, {
+    params: form,
+  });
+}
+
+/**
+ * 按当前查询条件统计 SIP 日志概况（总数/成功/失败/收到/发出）
+ */
+export async function fetchGbSipLogStat(form: any) {
+  return requestClient.get(`/gb/sip/log/stat`, {
     params: form,
   });
 }

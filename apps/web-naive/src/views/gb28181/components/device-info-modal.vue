@@ -124,6 +124,21 @@ function resultText(value: string) {
   return value === 'FAIL' ? '失败' : value === 'SUCCESS' ? '成功' : '记录';
 }
 
+/** SIP 消息类型 → 中文 */
+const messageTypeMap: Record<string, string> = {
+  REGISTER: '注册',
+  MESSAGE: '消息',
+  RESPONSE: '响应',
+  NOTIFY: '通知',
+  INVITE: '邀请',
+  BYE: '结束',
+  ACK: '确认',
+  CANCEL: '取消',
+};
+function messageTypeText(value: string) {
+  return messageTypeMap[value] ?? value ?? '-';
+}
+
 const logColumns = [
   {
     title: '时间',
@@ -143,7 +158,12 @@ const logColumns = [
         { default: () => directionText(row.direction) },
       ),
   },
-  { title: '类型', key: 'messageType', width: 110 },
+  {
+    title: '类型',
+    key: 'messageType',
+    width: 110,
+    render: (row: any) => messageTypeText(row.messageType),
+  },
   { title: '事件', key: 'event', minWidth: 170 },
   {
     title: '结果',
@@ -384,7 +404,7 @@ watch(
 
   <NModal v-model:show="detailVisible" preset="card" title="SIP 报文详情" class="w-[720px]">
     <div class="mb-2 text-xs opacity-60">
-      {{ detailRow?.event }} · {{ detailRow?.messageType }} ·
+      {{ detailRow?.event }} · {{ messageTypeText(detailRow?.messageType) }} ·
       {{ detailRow?.createdAt ? moment(detailRow.createdAt).format('YYYY/MM/DD HH:mm:ss') : '' }}
     </div>
     <pre class="max-h-[55vh] overflow-auto whitespace-pre-wrap break-all text-xs">{{

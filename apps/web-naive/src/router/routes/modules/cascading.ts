@@ -28,6 +28,15 @@ const routes: RouteRecordRaw[] = [
           title: '通道共享管理',
         },
       },
+      {
+        name: 'GbCascadeLog',
+        path: '/gb-cascade/log',
+        component: () => import('#/views/gb28181/cascading/log.vue'),
+        meta: {
+          icon: 'lucide:scroll-text',
+          title: '级联平台日志',
+        },
+      },
     ],
   },
 ];

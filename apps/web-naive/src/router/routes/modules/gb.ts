@@ -29,6 +29,15 @@ const routes: RouteRecordRaw[] = [
         path: '/gb/channel',
         component: () => import('#/views/gb28181/channel/index.vue'),
       },
+      {
+        meta: {
+          icon: 'mdi:file-document-multiple-outline',
+          title: '设备日志',
+        },
+        name: 'gbDeviceLog',
+        path: '/gb/device-log',
+        component: () => import('#/views/gb28181/device/log.vue'),
+      },
       // {
       //   meta: {
       //     icon: 'icon-park:inbox-upload-r',
