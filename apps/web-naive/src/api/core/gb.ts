@@ -77,3 +77,13 @@ export async function fetchPtz(
     `/gb/channel/ptz/${deviceCode}/${channelCode}/${speed}?${param}`,
   );
 }
+
+// ====国标级联=====
+
+export async function fetchCascadingPageList(form: any) {
+  const data = await requestClient.get(`/gb/platform/page/list`, {
+    params: form,
+  });
+
+  return data;
+}
