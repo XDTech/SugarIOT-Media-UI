@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useBoolean } from 'vue-hooks-plus';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { NAlert, NButton, NSpace } from 'naive-ui';
+import { NButton, NTag } from 'naive-ui';
 
 import { useVbenForm } from '#/adapter/form';
 import { message } from '#/adapter/naive';
@@ -12,108 +12,98 @@ import {
   fetchCascadingChannelInfo,
   fetchCreateCascadingChannel,
   fetchUpdateCascadingChannel,
-  fetchChannel,
 } from '#/api/core/gb';
 
 const [loading, { setTrue, setFalse }] = useBoolean(false);
 const isEdit = ref(false);
+const sourceTypeLabel = ref('');
+const localInfo = ref<Record<string, any>>({});
 
-function group(title: string) {
-  return {
-    component: 'Divider' as const,
-    fieldName: `group_${title}`,
-    renderComponentContent: () => ({
-      default: () => title,
-    }),
-  };
-}
+const sourceTypeOptions = [
+  { label: 'GB28181 RTP', value: 'GB' },
+  { label: 'Proxy', value: 'PROXY' },
+  { label: 'Live', value: 'LIVE' },
+];
 
+const shareTitle = computed(
+  () => localInfo.value.localChannelName || localInfo.value.channelName || '共享通道',
+);
+
+/** 可编辑字段：上级平台目录信息，两列网格 */
 const [Form, formApi] = useVbenForm({
   showDefaultActions: false,
   layout: 'vertical',
+  wrapperClass: 'grid-cols-1 md:grid-cols-2 gap-x-6',
   commonConfig: {
     componentProps: { class: 'w-full' },
   },
   schema: [
-    // ===== 本地通道（只读展示）=====
-    group('本地通道信息'),
-    {
-      component: 'Input',
-      fieldName: 'localDeviceName',
-      label: '本地设备名称',
-      componentProps: { disabled: true },
-    },
-    {
-      component: 'Input',
-      fieldName: 'localChannelName',
-      label: '本地通道名称',
-      componentProps: { disabled: true },
-    },
-    {
-      component: 'Input',
-      fieldName: 'localChannelCode',
-      label: '本地通道编号',
-      componentProps: { disabled: true },
-    },
-
-    // ===== 上级平台展示信息（可编辑，与本地档案分离）=====
-    group('上级平台展示信息'),
     {
       component: 'Input',
       fieldName: 'channelCode',
-      label: '上级平台通道编号',
-      componentProps: { placeholder: '推送给上级平台使用的国标通道编号' },
+      label: '上级通道国标编号',
+      componentProps: {
+        placeholder: '默认使用本地通道编号，可手动填写',
+        maxlength: 20,
+      },
       help: '需符合 GB/T 28181 编码规范；同一上级平台下不允许重复',
       rules: 'required',
     },
     {
       component: 'Input',
       fieldName: 'channelName',
-      label: '上级平台通道名称',
-      componentProps: { placeholder: '上级平台看到的通道名称' },
+      label: '上级通道名称',
+      componentProps: { placeholder: '默认使用本地通道名称', maxlength: 64 },
+      help: '上级平台目录中显示的名称，默认继承本地通道',
       rules: 'required',
     },
     {
       component: 'Input',
       fieldName: 'manufacturer',
       label: '厂商',
-      componentProps: { placeholder: '默认继承本地通道信息' },
+      componentProps: { placeholder: '默认继承本地通道档案' },
     },
     {
       component: 'Input',
       fieldName: 'model',
       label: '型号',
-      componentProps: { placeholder: '默认继承本地通道信息' },
+      componentProps: { placeholder: '默认继承本地通道档案' },
     },
     {
       component: 'Input',
       fieldName: 'owner',
-      label: '设备所有者',
-      componentProps: { placeholder: '默认继承本地通道信息' },
+      label: '所有者',
+      componentProps: { placeholder: '默认继承本地通道档案' },
     },
     {
       component: 'Input',
       fieldName: 'civilCode',
-      label: '行政区划编码',
-      componentProps: { placeholder: '默认继承本地通道信息' },
+      label: '行政区划代码',
+      componentProps: { placeholder: '默认继承本地通道档案' },
     },
     {
       component: 'Input',
       fieldName: 'address',
       label: '安装地址',
-      componentProps: { placeholder: '默认继承本地通道信息' },
+      componentProps: { placeholder: '默认继承本地通道档案' },
     },
     {
       component: 'Input',
       fieldName: 'lng',
       label: '经度',
-      componentProps: { placeholder: '默认继承本地通道信息' },
+      componentProps: { placeholder: '默认继承本地通道档案' },
     },
     {
       component: 'Input',
       fieldName: 'lat',
       label: '纬度',
-      componentProps: { placeholder: '默认继承本地通道信息' },
+      componentProps: { placeholder: '默认继承本地通道档案' },
+    },
+    {
+      component: 'InputTextArea',
+      fieldName: 'remark',
+      label: '备注',
+      componentProps: { placeholder: '可选', rows: 2 },
     },
     {
       component: 'Select',
@@ -137,36 +127,57 @@ const [Modal, modalApi] = useVbenModal({
     isEdit.value = d?.operator === 'edit';
 
     if (isEdit.value && d.id) {
-      // 编辑共享通道：读取已有的共享关系
       const info: any = (await fetchCascadingChannelInfo(d.id)) ?? {};
-      await formApi.setValues({ ...info, enabled: info.enabled ?? true });
-    } else if (d?.channel) {
-      // 新增共享：从本地通道继承默认展示信息
-      const c = d.channel;
-      let detail: any = {};
-      if (c.id) {
-        try {
-          detail = (await fetchChannel(c.id)) ?? {};
-        } catch {
-          detail = c;
-        }
-      }
+      sourceTypeLabel.value = sourceTypeOptions.find(
+        (o) => o.value === info.sourceType,
+      )?.label ?? '';
+      localInfo.value = {
+        localDeviceName: info.localDeviceName ?? info.deviceName,
+        localChannelName: info.localChannelName ?? '',
+        localChannelCode: info.localChannelCode ?? '',
+        mediaServer: info.mediaServer ?? '',
+        onlineStatus: info.onlineStatus ?? '',
+      };
       await formApi.setValues({
-        mediaId: c.id ?? detail.id,
-        app: c.app ?? detail.app ?? 1,
-        platformId: d.platformId,
-        channelCode: c.channelCode ?? detail.channelCode,
-        channelName: c.channelName ?? detail.channelName,
-        manufacturer: c.manufacturer ?? detail.manufacturer,
-        model: c.model ?? detail.model,
-        owner: c.owner ?? detail.owner,
-        civilCode: c.civilCode ?? detail.civilCode,
-        address: c.address ?? detail.address,
-        lng: c.lng ?? detail.lng,
-        lat: c.lat ?? detail.lat,
-        localDeviceName: c.deviceName ?? detail.deviceName,
-        localChannelName: c.channelName ?? detail.channelName,
-        localChannelCode: c.channelCode ?? detail.channelCode,
+        channelCode: info.channelCode,
+        channelName: info.channelName,
+        manufacturer: info.manufacturer,
+        model: info.model,
+        owner: info.owner,
+        civilCode: info.civilCode,
+        address: info.address,
+        lng: info.lng,
+        lat: info.lat,
+        remark: info.remark,
+        enabled: info.enabled ?? true,
+      });
+    } else if (d?.channel) {
+      const c = d.channel;
+      sourceTypeLabel.value = sourceTypeOptions.find(
+        (o) => o.value === c.sourceType,
+      )?.label ?? '';
+      localInfo.value = {
+        localDeviceName: c.deviceName,
+        localChannelName: c.channelName,
+        localChannelCode: c.channelCode,
+        mediaServer: c.mediaServer,
+        onlineStatus:
+          c.onlineStatus === 'ONLINE'
+            ? '在线'
+            : c.onlineStatus === 'OFFLINE'
+              ? '离线'
+              : '未知',
+      };
+      await formApi.setValues({
+        channelCode: c.channelCode,
+        channelName: c.channelName,
+        manufacturer: c.manufacturer,
+        model: c.model,
+        owner: c.owner,
+        civilCode: c.civilCode,
+        address: c.address,
+        lng: c.lng,
+        lat: c.lat,
         enabled: true,
       });
     }
@@ -194,21 +205,19 @@ async function handleSubmit() {
       address: v.address,
       lng: v.lng,
       lat: v.lat,
-      ptzType: v.ptzType,
-      syncTime: v.syncTime,
+      remark: v.remark,
+      enabled: v.enabled,
     };
     if (isEdit.value) {
       await fetchUpdateCascadingChannel({ ...payload, id: d.id });
       message.success('共享信息已更新');
     } else {
-      // platformId/mediaId/app 不是表单可见字段（setValues 的影子字段会被 getValues 丢弃），
-      // 直接从 modal data 取，避免提交时丢失导致后端 @NotNull 校验失败
       const channel = d?.channel ?? {};
       await fetchCreateCascadingChannel({
         ...payload,
         platformId: d?.platformId,
-        mediaId: channel.id,
-        app: 'rtp', // 国标通道共享固定为 rtp，与后端 AppEnum 对应
+        sourceType: channel.sourceType ?? 'GB',
+        sourceId: channel.sourceId,
       });
       message.success('共享成功');
     }
@@ -221,13 +230,107 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <Modal class="w-[760px]">
-    <NAlert type="info" :bordered="false" class="mb-4">
-      共享信息（上级平台看到的编号与名称）与本地通道档案分离，修改不会影响本地原始信息。
-    </NAlert>
-    <Form />
+  <Modal class="w-[820px]">
+    <div class="px-1 pb-1">
+      <!-- 身份卡 -->
+      <div
+        class="mb-4 flex items-center gap-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-4 text-white shadow-sm"
+      >
+        <span class="icon-[ant-design--share-alt-outlined] text-2xl opacity-90"></span>
+        <div class="min-w-0 flex-1">
+          <div class="truncate text-base font-semibold">
+            共享通道 · {{ shareTitle }}
+          </div>
+          <div class="mt-0.5 text-xs text-white/80">
+            配置上级平台看到的目录信息，本地原始档案不会被修改
+          </div>
+        </div>
+        <span
+          v-if="sourceTypeLabel"
+          class="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-medium"
+        >
+          {{ sourceTypeLabel }}
+        </span>
+      </div>
+
+      <!-- 分区一：本地通道信息（只读描述列表） -->
+      <div
+        class="mb-4 overflow-hidden rounded-xl border border-gray-200/80 dark:border-gray-700"
+      >
+        <div
+          class="flex items-center gap-2 bg-gray-50/80 px-4 py-2.5 text-sm font-semibold dark:bg-gray-800/50"
+        >
+          <span class="icon-[ant-design--database-outlined] text-primary"></span>
+          本地通道信息
+          <span class="text-xs font-normal text-gray-400">来自原始业务表 · 只读</span>
+        </div>
+        <div class="grid grid-cols-2 gap-x-6 gap-y-3 px-4 py-4">
+          <div class="min-w-0">
+            <div class="mb-1 text-xs text-gray-400">设备名称</div>
+            <div
+              class="truncate text-sm font-medium"
+              :title="localInfo.localDeviceName || ''"
+            >
+              {{ localInfo.localDeviceName || '-' }}
+            </div>
+          </div>
+          <div class="min-w-0">
+            <div class="mb-1 text-xs text-gray-400">本地通道名称</div>
+            <div
+              class="truncate text-sm font-medium"
+              :title="localInfo.localChannelName || ''"
+            >
+              {{ localInfo.localChannelName || '-' }}
+            </div>
+          </div>
+          <div class="min-w-0">
+            <div class="mb-1 text-xs text-gray-400">本地通道编号</div>
+            <div
+              class="truncate text-sm font-medium"
+              :title="localInfo.localChannelCode || ''"
+            >
+              {{ localInfo.localChannelCode || '-' }}
+            </div>
+          </div>
+          <div class="min-w-0">
+            <div class="mb-1 text-xs text-gray-400">媒体服务器</div>
+            <div class="truncate text-sm font-medium" :title="localInfo.mediaServer || ''">
+              {{ localInfo.mediaServer || '-' }}
+            </div>
+          </div>
+          <div class="min-w-0">
+            <div class="mb-1 text-xs text-gray-400">当前在线状态</div>
+            <NTag
+              :type="localInfo.onlineStatus === '在线' ? 'success' : 'default'"
+              size="small"
+              round
+              :bordered="false"
+            >
+              {{ localInfo.onlineStatus || '未知' }}
+            </NTag>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分区二：上级平台通道信息（可编辑） -->
+      <div
+        class="mb-1 overflow-hidden rounded-xl border border-gray-200/80 dark:border-gray-700"
+      >
+        <div
+          class="flex items-center gap-2 bg-gray-50/80 px-4 py-2.5 text-sm font-semibold dark:bg-gray-800/50"
+        >
+          <span class="icon-[ant-design--edit-outlined] text-primary"></span>
+          上级平台通道信息
+          <span class="text-xs font-normal text-gray-400">共享目录信息 · 可编辑</span>
+        </div>
+        <div class="px-4 pb-4 pt-4">
+          <Form />
+        </div>
+      </div>
+    </div>
+
     <template #footer>
-      <NSpace :size="16" justify="end">
+      <div class="flex justify-end gap-3">
         <NButton type="error" @click="closeModal">
           <template #icon>
             <span class="icon-[ant-design--close-outlined]"></span>
@@ -240,7 +343,7 @@ async function handleSubmit() {
           </template>
           提交
         </NButton>
-      </NSpace>
+      </div>
     </template>
   </Modal>
 </template>

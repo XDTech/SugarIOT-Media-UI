@@ -128,6 +128,59 @@ export async function fetchCascadingChannelPageList(form: any) {
 }
 
 /**
+ * 查询未共享通道列表（三来源聚合：GB28181 RTP / Proxy / Live）
+ */
+export async function fetchCascadingUnsharedChannelPageList(form: any) {
+  return requestClient.get(`/gb/platform/channel/unshared/page/list`, {
+    params: form,
+  });
+}
+
+/**
+ * 批量共享通道（逐条校验，返回成功/失败明细）
+ */
+export async function fetchShareCascadingChannels(form: any) {
+  return requestClient.post('/gb/platform/channel/share', form);
+}
+
+/**
+ * 按筛选条件批量共享
+ */
+export async function fetchShareCascadingChannelsByFilter(form: any) {
+  return requestClient.post('/gb/platform/channel/share/filter', form);
+}
+
+/**
+ * 批量取消共享
+ */
+export async function fetchCancelCascadingChannels(ids: number[]) {
+  return requestClient.post('/gb/platform/channel/cancel/batch', { ids });
+}
+
+/**
+ * 启用 / 停用共享
+ */
+export async function fetchSetCascadingChannelEnabled(id: number | string, enabled: boolean) {
+  return requestClient.post(`/gb/platform/channel/${id}/enabled`, null, {
+    params: { enabled },
+  });
+}
+
+/**
+ * 批量重新推送目录
+ */
+export async function fetchRepushCascadingCatalog(ids: number[]) {
+  return requestClient.post('/gb/platform/channel/push/batch', { ids });
+}
+
+/**
+ * 上级平台重连后补发待推送目录
+ */
+export async function fetchResyncCascadingCatalog(platformId: number | string) {
+  return requestClient.post(`/gb/platform/channel/resync/${platformId}`);
+}
+
+/**
  * 获取共享通道详情
  */
 export async function fetchCascadingChannelInfo(id: number | string) {
