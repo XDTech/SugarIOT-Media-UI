@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { VbenFormProps } from '@vben/common-ui';
-
 import type { VxeGridProps } from '#/adapter/vxe-table';
 
 import { computed, ref } from 'vue';
@@ -15,6 +13,7 @@ import {
   NDropdown,
   NGrid,
   NGridItem,
+  NInput,
   NPopconfirm,
   NTag,
   NText,
@@ -22,6 +21,7 @@ import {
 } from 'naive-ui';
 
 import { message } from '#/adapter/naive';
+import { useVbenForm } from '#/adapter/form';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
   fetchCascadingRegister,
@@ -31,7 +31,7 @@ import {
   fetchDelCascading,
   fetchUpdateCascading,
 } from '#/api/core/gb';
-import { antdDelete, antdEdit, MdiPlus } from '#/icons/index';
+import { antdDelete, antdEdit, MdiPlus, MdiRefresh } from '#/icons/index';
 import { copyToClipboard } from '#/utils/util';
 
 import PlatformFormModal from './components/platform-form-modal.vue';
@@ -48,61 +48,96 @@ const stats = ref({
   sharedChannels: 0,
 });
 
-// 搜索表单：平台名称 / 平台编号 / 注册状态 / 启用状态
-const formOptions: VbenFormProps = {
-  collapsed: false,
+/** 查询区：默认折叠 */
+const filtersExpanded = ref(false);
+const quickName = ref('');
+const queryParams = ref<Record<string, any>>({});
+
+const registerStatusOptions = [
+  { label: '全部状态', value: '' },
+  { label: '在线', value: 'online' },
+  { label: '离线', value: 'offline' },
+  { label: '注册中', value: 'registering' },
+  { label: '异常', value: 'error' },
+  { label: '已停用', value: 'disabled' },
+];
+const enabledOptions = [
+  { label: '全部', value: '' },
+  { label: '启用', value: 'true' },
+  { label: '停用', value: 'false' },
+];
+
+const [SearchForm, searchFormApi] = useVbenForm({
+  showDefaultActions: false,
+  layout: 'vertical',
+  wrapperClass: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-1',
+  commonConfig: { componentProps: { class: 'w-full' } },
   schema: [
     {
       component: 'Input',
       fieldName: 'name',
       label: '平台名称',
-      componentProps: { placeholder: '请输入平台名称' },
+      componentProps: { placeholder: '请输入平台名称', clearable: true },
     },
     {
       component: 'Input',
       fieldName: 'platformId',
       label: '平台编号',
-      componentProps: { placeholder: '请输入上级平台国标编号' },
+      componentProps: { placeholder: '请输入上级平台国标编号', clearable: true },
     },
     {
       component: 'Select',
       fieldName: 'registerStatus',
       label: '注册状态',
-      componentProps: {
-        placeholder: '请选择注册状态',
-        options: [
-          { label: '在线', value: 'online' },
-          { label: '离线', value: 'offline' },
-          { label: '注册中', value: 'registering' },
-          { label: '异常', value: 'error' },
-          { label: '已停用', value: 'disabled' },
-        ],
-      },
+      componentProps: { options: registerStatusOptions },
     },
     {
       component: 'Select',
       fieldName: 'enabled',
       label: '启用状态',
-      componentProps: {
-        placeholder: '请选择启用状态',
-        options: [
-          { label: '启用', value: 'true' },
-          { label: '停用', value: 'false' },
-        ],
-      },
+      componentProps: { options: enabledOptions },
     },
   ],
-  submitOnEnter: true,
-};
+});
+
+function handleQuickSearch() {
+  queryParams.value = { name: quickName.value || undefined };
+  gridApi.query();
+}
+
+async function handleSearch() {
+  const values: Record<string, any> = await searchFormApi.getValues();
+  queryParams.value = Object.fromEntries(
+    Object.entries(values).filter(
+      ([, v]) => v !== '' && v !== undefined && v !== null,
+    ),
+  );
+  gridApi.query();
+}
+
+async function handleReset() {
+  await searchFormApi.resetForm();
+  quickName.value = '';
+  queryParams.value = {};
+  gridApi.query();
+}
+
+async function toggleFilters() {
+  if (filtersExpanded.value) {
+    const values: Record<string, any> = await searchFormApi.getValues();
+    quickName.value = values.name ?? '';
+  } else {
+    await searchFormApi.setValues({ name: quickName.value });
+  }
+  filtersExpanded.value = !filtersExpanded.value;
+}
 
 /**
- * 注册状态说明（需求）：
- * 在线 / 离线 / 注册中 / 已停用 / 异常
- * TODO(SIP): 真实注册状态依赖后端运行态接口；当前依据 enabled 派生展示为「已停用 / 离线」。
+ * 注册状态说明（需求）：在线 / 离线 / 注册中 / 已停用 / 异常
+ * 真实注册状态依赖后端运行态接口；当前依据 enabled 派生展示为「已停用 / 离线」。
  */
 function getRegisterStatus(row: any): { text: string; type: string; color: string } {
   if (row.enabled === false) return { text: '已停用', type: 'default', color: '#909399' };
-  // TODO: 接入 runtime.registerStatus 后替换为真实状态
   return { text: '离线', type: 'error', color: '#d03050' };
 }
 
@@ -112,26 +147,26 @@ const gridOptions: VxeGridProps = {
     {
       title: '平台名称',
       field: 'name',
-      width: 200,
+      minWidth: 180,
       fixed: 'left',
       slots: { default: 'name' },
     },
     {
       title: '上级平台国标编号',
       field: 'platformId',
-      width: 210,
+      minWidth: 190,
       slots: { default: 'platformId' },
     },
     {
       title: 'SIP 服务器',
       field: 'serverIp',
-      width: 180,
+      minWidth: 170,
       slots: { default: 'serverIp' },
     },
     {
       title: '本地注册编号',
       field: 'deviceId',
-      width: 210,
+      minWidth: 190,
       slots: { default: 'deviceId' },
     },
     {
@@ -167,19 +202,18 @@ const gridOptions: VxeGridProps = {
     {
       title: '最后注册时间',
       field: 'lastRegisterTime',
-      width: 180,
+      minWidth: 170,
       slots: { default: 'lastRegisterTime' },
     },
     {
       title: '操作',
       field: 'action',
       fixed: 'right',
-      width: 280,
+      width: 240,
       slots: { default: 'action' },
     },
   ],
-  // height:'auto' 按父容器高度撑满。父容器由 Page(flex) + flex-1 min-h-0 包裹层
-  // 提供确定高度，避免与内容互相撑高形成循环。不要改成 maxHeight 或去掉包裹层。
+  // height:'auto' 依赖父容器确定高度，由 Page(flex) + flex-1 min-h-0 包裹层提供。
   height: 'auto',
   keepSource: true,
   pagerConfig: {},
@@ -189,22 +223,20 @@ const gridOptions: VxeGridProps = {
       total: 'total',
     },
     ajax: {
-      query: async ({ page }, formValues) => {
-        const res: any = await fetchCascadingPageList({
-          pi: page.currentPage,
-          ps: page.pageSize,
-          ...formValues,
-        });
-        // 本地补充派生字段（后端分页接口目前不返回运行态与统计）
-        const rows = (res?.data ?? []).map((row: any) => ({
+      query: async ({ page }) => {
+        const f = queryParams.value;
+        // 后端分页接口仅支持 pi/ps；名称/编号/注册状态/启用状态全部客户端筛选。
+        // 平台数量通常不多，先取全量再筛选分页。
+        const res: any = await fetchCascadingPageList({ pi: 1, ps: 10000 });
+        const allRows = (res?.data ?? []).map((row: any) => ({
           ...row,
           enabled: row.enabled === true || row.enabled === 'true',
         }));
-        // 客户端筛选（注册状态为派生值，后端接口不支持该条件）
-        let filtered = rows;
-        if (formValues?.registerStatus) {
-          filtered = rows.filter((row: any) => {
-            const s = getRegisterStatus(row).text;
+
+        let filtered = allRows.filter((row: any) => {
+          if (f.name && !String(row.name || '').toLowerCase().includes(String(f.name).toLowerCase())) return false;
+          if (f.platformId && !String(row.platformId || '').includes(String(f.platformId))) return false;
+          if (f.registerStatus) {
             const map: Record<string, string> = {
               online: '在线',
               offline: '离线',
@@ -212,22 +244,29 @@ const gridOptions: VxeGridProps = {
               error: '异常',
               disabled: '已停用',
             };
-            return s === map[formValues.registerStatus];
-          });
-        }
-        if (formValues?.enabled !== undefined && formValues.enabled !== null && formValues.enabled !== '') {
-          const expect = formValues.enabled === 'true' || formValues.enabled === true;
-          filtered = filtered.filter((row: any) => row.enabled === expect);
-        }
-        // 更新统计（基于当前页数据，后端接口就绪后可改为全量统计接口）
+            if (getRegisterStatus(row).text !== map[f.registerStatus]) return false;
+          }
+          if (f.enabled !== undefined && f.enabled !== null && f.enabled !== '') {
+            const expect = f.enabled === 'true' || f.enabled === true;
+            if (row.enabled !== expect) return false;
+          }
+          return true;
+        });
+
+        // 统计基于全量（不受当前页影响），更符合"总览"语义
         stats.value = {
-          total: res?.total ?? rows.length,
-          online: filtered.filter((r: any) => getRegisterStatus(r).text === '在线').length,
-          offline: filtered.filter((r: any) => getRegisterStatus(r).text === '离线').length,
-          disabled: filtered.filter((r: any) => !r.enabled).length,
+          total: allRows.length,
+          online: allRows.filter((r: any) => getRegisterStatus(r).text === '在线').length,
+          offline: allRows.filter((r: any) => getRegisterStatus(r).text === '离线').length,
+          disabled: allRows.filter((r: any) => !r.enabled).length,
           sharedChannels: 0, // TODO: 依赖共享通道统计接口
         };
-        return { data: filtered, total: filtered.length };
+
+        // 手工分页
+        const from = Math.max((page.currentPage - 1) * page.pageSize, 0);
+        const to = from + page.pageSize;
+        const pageRows = from >= filtered.length ? [] : filtered.slice(from, to);
+        return { data: pageRows, total: filtered.length };
       },
     },
   },
@@ -238,7 +277,7 @@ const gridOptions: VxeGridProps = {
   },
 };
 
-const [Grid, gridApi] = useVbenVxeGrid({ formOptions, gridOptions });
+const [Grid, gridApi] = useVbenVxeGrid({ gridOptions });
 
 // 新增 / 编辑弹窗
 const [formModal, formModalApi] = useVbenModal({
@@ -292,7 +331,6 @@ async function toggleEnabled(row: any) {
   gridApi.query();
 }
 
-/** TODO(SIP): 立即注册 / 注销 / 重启注册（后端已留空方法，真实 SIP 逻辑待实现） */
 async function sipAction(action: 'register' | 'unregister' | 'restart', row: any) {
   const actions = {
     register: { fn: fetchCascadingRegister, name: '立即注册' },
@@ -301,8 +339,8 @@ async function sipAction(action: 'register' | 'unregister' | 'restart', row: any
   };
   try {
     await actions[action].fn(row.id);
-    // 后端接口当前为空实现（仅占位），提示用户真实 SIP 逻辑尚未执行
-    message.info(`${actions[action].name}请求已提交（SIP 逻辑待后端实现）`);
+    message.success(`${actions[action].name}操作成功`);
+    gridApi.query();
   } catch {
     message.warning(`${actions[action].name}操作失败`);
   }
@@ -342,7 +380,41 @@ const subscribeIcons = computed(() => [
 
 <template>
   <Page auto-content-height content-class="flex flex-col">
-    <!-- 统计概览 -->
+    <!-- 渐变身份卡 -->
+    <div
+      class="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3.5 text-white shadow-sm shrink-0"
+    >
+      <span class="icon-[mdi--server-network] text-2xl opacity-90"></span>
+      <div class="min-w-0 flex-1">
+        <div class="text-base font-semibold">上级平台管理</div>
+        <div class="mt-0.5 text-xs text-white/80">
+          本平台作为下级，主动向上级国标平台注册并共享视频资源
+        </div>
+      </div>
+      <span class="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-medium">
+        共 {{ stats.total }} 个平台
+      </span>
+      <div class="flex shrink-0 items-center gap-2">
+        <NButton
+          size="small"
+          class="!border-0 !bg-white/95 !text-blue-600 shadow-sm"
+          @click="openAdd"
+        >
+          <template #icon><MdiPlus /></template>
+          新增上级平台
+        </NButton>
+        <NButton
+          size="small"
+          class="!border-white/40 !bg-white/10 !text-white"
+          @click="gridApi.query()"
+        >
+          <template #icon><MdiRefresh /></template>
+          <span class="text-white">刷新</span>
+        </NButton>
+      </div>
+    </div>
+
+    <!-- 统计卡片 -->
     <NGrid :cols="4" :x-gap="12" :y-gap="12" class="mb-3 shrink-0">
       <NGridItem>
         <NCard size="small" class="stat-card stat-total">
@@ -360,7 +432,7 @@ const subscribeIcons = computed(() => [
           <div class="stat-card-inner">
             <div class="stat-badge"><span class="icon-[mdi--check-circle-outline]"></span></div>
             <div class="stat-content">
-              <div class="stat-label">在线平台</div>
+              <div class="stat-label">在线平台<span class="stat-scope">本页</span></div>
               <div class="stat-value">{{ stats.online }}</div>
             </div>
           </div>
@@ -371,7 +443,7 @@ const subscribeIcons = computed(() => [
           <div class="stat-card-inner">
             <div class="stat-badge"><span class="icon-[mdi--close-circle-outline]"></span></div>
             <div class="stat-content">
-              <div class="stat-label">离线 / 异常</div>
+              <div class="stat-label">离线 / 异常<span class="stat-scope">本页</span></div>
               <div class="stat-value">{{ stats.offline }}</div>
             </div>
           </div>
@@ -382,7 +454,7 @@ const subscribeIcons = computed(() => [
           <div class="stat-card-inner">
             <div class="stat-badge"><span class="icon-[mdi--pause-circle-outline]"></span></div>
             <div class="stat-content">
-              <div class="stat-label">已停用平台</div>
+              <div class="stat-label">已停用平台<span class="stat-scope">本页</span></div>
               <div class="stat-value">{{ stats.disabled }}</div>
             </div>
           </div>
@@ -390,145 +462,175 @@ const subscribeIcons = computed(() => [
       </NGridItem>
     </NGrid>
 
-    <!-- flex-1 min-h-0：为 height:auto 的表格提供确定高度，撑满剩余空间 -->
+    <!-- 查询区（默认折叠） -->
+    <div
+      class="mb-3 rounded-xl border border-gray-200/80 bg-gray-50/40 p-3.5 dark:border-gray-700 dark:bg-gray-900/30 shrink-0"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-sm font-semibold">
+          <span class="icon-[mdi--magnify] text-primary"></span>
+          筛选条件
+          <NTag v-if="!filtersExpanded" size="small" round :bordered="false" type="info">常用</NTag>
+          <NTag v-else size="small" round :bordered="false" type="success">全部条件</NTag>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <NInput
+            v-if="!filtersExpanded"
+            v-model:value="quickName"
+            size="small"
+            placeholder="输入平台名称快速查询"
+            clearable
+            class="!w-[220px]"
+            @keyup.enter="handleQuickSearch"
+          />
+          <NButton size="small" @click="handleReset">
+            <template #icon><span class="icon-[mdi--restore]"></span></template>
+            重置
+          </NButton>
+          <NButton size="small" type="primary" @click="filtersExpanded ? handleSearch() : handleQuickSearch()">
+            <template #icon><span class="icon-[mdi--magnify]"></span></template>
+            查询
+          </NButton>
+          <NButton size="small" quaternary @click="toggleFilters">
+            <template #icon>
+              <span :class="filtersExpanded ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]'"></span>
+            </template>
+            {{ filtersExpanded ? '收起' : '展开' }}
+          </NButton>
+        </div>
+      </div>
+      <div v-show="filtersExpanded" class="mt-3">
+        <SearchForm />
+      </div>
+    </div>
+
+    <!-- 表格：flex-1 min-h-0 撑满剩余空间 -->
     <div class="min-h-0 flex-1">
-    <Grid table-title="上级平台列表" table-title-help="本平台作为下级，主动向上级国标平台注册并共享视频资源">
-      <template #toolbar-tools>
-        <NButton type="primary" size="small" @click="openAdd">
-          <template #icon><MdiPlus /></template>
-          新增上级平台
-        </NButton>
-      </template>
+      <Grid table-title="上级平台列表" table-title-help="本平台作为下级，主动向上级国标平台注册并共享视频资源">
+        <template #name="{ row }">
+          <div class="flex items-center gap-2">
+            <span class="icon-[mdi--server-outline] text-primary"></span>
+            <NText strong>{{ row.name }}</NText>
+          </div>
+        </template>
 
-      <template #name="{ row }">
-        <div class="flex items-center gap-2">
-          <span class="icon-[mdi--server-outline] text-primary"></span>
-          <NText strong>{{ row.name }}</NText>
-        </div>
-      </template>
+        <template #platformId="{ row }">
+          <NTag round size="small" type="info" class="cursor-pointer" @click="copy(row.platformId)">
+            {{ row.platformId }}
+          </NTag>
+        </template>
 
-      <template #platformId="{ row }">
-        <NTag round size="small" type="info" class="cursor-pointer" @click="copy(row.platformId)">
-          {{ row.platformId }}
-        </NTag>
-      </template>
+        <template #serverIp="{ row }">
+          <NText depth="2">{{ row.serverIp }}:{{ row.serverPort }}</NText>
+        </template>
 
-      <template #serverIp="{ row }">
-        <NText depth="2">{{ row.serverIp }}:{{ row.serverPort }}</NText>
-      </template>
+        <template #deviceId="{ row }">
+          <NTag round size="small" type="success" class="cursor-pointer" @click="copy(row.deviceId)">
+            {{ row.deviceId }}
+          </NTag>
+        </template>
 
-      <template #deviceId="{ row }">
-        <NTag round size="small" type="success" class="cursor-pointer" @click="copy(row.deviceId)">
-          {{ row.deviceId }}
-        </NTag>
-      </template>
+        <template #transport="{ row }">
+          <NTag size="small" :bordered="false">{{ row.transport || 'UDP' }}</NTag>
+        </template>
 
-      <template #transport="{ row }">
-        <NTag size="small" :bordered="false">{{ row.transport || 'UDP' }}</NTag>
-      </template>
-
-      <template #registerStatus="{ row }">
-        <NTag :type="getRegisterStatus(row).type as any" size="small" round :bordered="false">
-          <template #icon>
-            <span
-              class="status-dot"
-              :style="{ backgroundColor: getRegisterStatus(row).color }"
-            ></span>
-          </template>
-          {{ getRegisterStatus(row).text }}
-        </NTag>
-      </template>
-
-      <template #channelCount="{ row }">
-        <NText strong type="info">{{ row.channelCount ?? 0 }}</NText>
-      </template>
-
-      <template #subscribe="{ row }">
-        <div class="flex gap-1">
-          <NTooltip v-for="s in subscribeIcons" :key="s.name" trigger="hover">
-            <template #trigger>
-              <span
-                :class="[s.icon, 'sub-icon', row.enabled ? 'sub-on' : 'sub-off']"
-              ></span>
+        <template #registerStatus="{ row }">
+          <NTag :type="getRegisterStatus(row).type as any" size="small" round :bordered="false">
+            <template #icon>
+              <span class="status-dot" :style="{ backgroundColor: getRegisterStatus(row).color }"></span>
             </template>
-            {{ s.name }}：{{ row.enabled ? '待 SIP 订阅' : '未启用' }}
-          </NTooltip>
-        </div>
-      </template>
+            {{ getRegisterStatus(row).text }}
+          </NTag>
+        </template>
 
-      <template #enabled="{ row }">
-        <NPopconfirm @positive-click="toggleEnabled(row)">
-          <template #trigger>
-            <NTag
-              :type="row.enabled ? 'success' : 'default'"
-              size="small"
-              round
-              :bordered="false"
-              class="cursor-pointer"
-            >
-              {{ row.enabled ? '已启用' : '已停用' }}
-            </NTag>
-          </template>
-          {{ row.enabled ? '确定停用该平台吗？' : '确定启用该平台吗？' }}
-        </NPopconfirm>
-      </template>
+        <template #channelCount="{ row }">
+          <NText strong type="info">{{ row.channelCount ?? 0 }}</NText>
+        </template>
 
-      <template #lastRegisterTime="{ row }">
-        <NText depth="3">
-          {{ row.lastRegisterTime ? moment(row.lastRegisterTime).format('YYYY/MM/DD HH:mm:ss') : '暂无记录' }}
-        </NText>
-      </template>
+        <template #subscribe="{ row }">
+          <div class="flex gap-1">
+            <NTooltip v-for="s in subscribeIcons" :key="s.name" trigger="hover">
+              <template #trigger>
+                <span :class="[s.icon, 'sub-icon', row.enabled ? 'sub-on' : 'sub-off']"></span>
+              </template>
+              {{ s.name }}：{{ row.enabled ? '待 SIP 订阅' : '未启用' }}
+            </NTooltip>
+          </div>
+        </template>
 
-      <template #action="{ row }">
-        <div class="flex items-center gap-1">
-          <NTooltip trigger="hover">
+        <template #enabled="{ row }">
+          <NPopconfirm @positive-click="toggleEnabled(row)">
             <template #trigger>
-              <NButton circle quaternary size="small" type="primary" @click="openEdit(row)">
-                <template #icon><antdEdit /></template>
-              </NButton>
+              <NTag
+                :type="row.enabled ? 'success' : 'default'"
+                size="small"
+                round
+                :bordered="false"
+                class="cursor-pointer"
+              >
+                {{ row.enabled ? '已启用' : '已停用' }}
+              </NTag>
             </template>
-            编辑
-          </NTooltip>
-
-          <NTooltip trigger="hover">
-            <template #trigger>
-              <NButton circle quaternary size="small" type="primary" @click="goChannelShare(row)">
-                <template #icon><span class="icon-[mdi--share-variant-outline]"></span></template>
-              </NButton>
-            </template>
-            通道共享
-          </NTooltip>
-
-          <NTooltip trigger="hover">
-            <template #trigger>
-              <NButton circle quaternary size="small" type="info" @click="openRuntime(row)">
-                <template #icon><span class="icon-[mdi--monitor-eye]"></span></template>
-              </NButton>
-            </template>
-            运行详情
-          </NTooltip>
-
-          <NDropdown
-            trigger="hover"
-            :options="dropdownOptions"
-            @select="(key) => handleDropdown(String(key), row)"
-          >
-            <NButton circle quaternary size="small" type="default">
-              <template #icon><span class="icon-[mdi--dots-vertical]"></span></template>
-            </NButton>
-          </NDropdown>
-
-          <NPopconfirm @positive-click="delPlatform(row)">
-            <template #trigger>
-              <NButton circle quaternary size="small" type="error">
-                <template #icon><antdDelete /></template>
-              </NButton>
-            </template>
-            确定删除该上级平台吗？删除会同时清理共享关系。
+            {{ row.enabled ? '确定停用该平台吗？' : '确定启用该平台吗？' }}
           </NPopconfirm>
-        </div>
-      </template>
-    </Grid>
+        </template>
+
+        <template #lastRegisterTime="{ row }">
+          <NText depth="3">
+            {{ row.lastRegisterTime ? moment(row.lastRegisterTime).format('YYYY/MM/DD HH:mm:ss') : '暂无记录' }}
+          </NText>
+        </template>
+
+        <template #action="{ row }">
+          <div class="flex items-center gap-1">
+            <NTooltip trigger="hover">
+              <template #trigger>
+                <NButton circle quaternary size="small" type="primary" @click="openEdit(row)">
+                  <template #icon><antdEdit /></template>
+                </NButton>
+              </template>
+              编辑
+            </NTooltip>
+
+            <NTooltip trigger="hover">
+              <template #trigger>
+                <NButton circle quaternary size="small" type="primary" @click="goChannelShare(row)">
+                  <template #icon><span class="icon-[mdi--share-variant-outline]"></span></template>
+                </NButton>
+              </template>
+              通道共享
+            </NTooltip>
+
+            <NTooltip trigger="hover">
+              <template #trigger>
+                <NButton circle quaternary size="small" type="info" @click="openRuntime(row)">
+                  <template #icon><span class="icon-[mdi--monitor-eye]"></span></template>
+                </NButton>
+              </template>
+              运行详情
+            </NTooltip>
+
+            <NDropdown
+              trigger="hover"
+              :options="dropdownOptions"
+              @select="(key) => handleDropdown(String(key), row)"
+            >
+              <NButton circle quaternary size="small" type="default">
+                <template #icon><span class="icon-[mdi--dots-vertical]"></span></template>
+              </NButton>
+            </NDropdown>
+
+            <NPopconfirm @positive-click="delPlatform(row)">
+              <template #trigger>
+                <NButton circle quaternary size="small" type="error">
+                  <template #icon><antdDelete /></template>
+                </NButton>
+              </template>
+              确定删除该上级平台吗？删除会同时清理共享关系。
+            </NPopconfirm>
+          </div>
+        </template>
+      </Grid>
     </div>
 
     <formModal />
@@ -576,6 +678,11 @@ const subscribeIcons = computed(() => [
   opacity: 0.7;
   margin-bottom: 3px;
   white-space: nowrap;
+}
+.stat-scope {
+  margin-left: 6px;
+  font-size: 10px;
+  opacity: 0.7;
 }
 .stat-value {
   font-size: 28px;

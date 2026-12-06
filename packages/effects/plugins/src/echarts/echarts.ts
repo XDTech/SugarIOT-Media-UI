@@ -1,7 +1,9 @@
 import type {
   // 系列类型的定义后缀都为 SeriesOption
   BarSeriesOption,
+  GaugeSeriesOption,
   LineSeriesOption,
+  PieSeriesOption,
 } from 'echarts/charts';
 import type {
   DatasetComponentOption,
@@ -12,7 +14,7 @@ import type {
 } from 'echarts/components';
 import type { ComposeOption } from 'echarts/core';
 
-import { BarChart, LineChart, PieChart, RadarChart } from 'echarts/charts';
+import { BarChart, GaugeChart, LineChart, PieChart, RadarChart } from 'echarts/charts';
 import {
   // 数据集组件
   DatasetComponent,
@@ -32,8 +34,10 @@ import { CanvasRenderer } from 'echarts/renderers';
 export type ECOption = ComposeOption<
   | BarSeriesOption
   | DatasetComponentOption
+  | GaugeSeriesOption
   | GridComponentOption
   | LineSeriesOption
+  | PieSeriesOption
   | TitleComponentOption
   | TooltipComponentOption
 >;
@@ -43,6 +47,7 @@ echarts.use([
   TitleComponent,
   PieChart,
   RadarChart,
+  GaugeChart,
   TooltipComponent,
   GridComponent,
   DatasetComponent,
