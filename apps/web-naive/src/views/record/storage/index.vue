@@ -105,6 +105,13 @@ const manualLoading = ref(false);
 function fmtTime(value: any) {
   if (!value) return '—';
   try {
+    const num = Number(value);
+    // 后端 java.util.Date 经 Jackson 序列化为「毫秒」时间戳（13 位），
+    // 而公共 dateFormat 内部用 moment.unix() 按「秒」解析，直接传入会得到 5 万多年的年份。
+    // 这里识别毫秒并换算成秒再交给 dateFormat；秒级时间戳保持原样。
+    if (Number.isFinite(num) && Math.abs(num) >= 1e11) {
+      return dateFormat(String(Math.floor(num / 1000)));
+    }
     return dateFormat(typeof value === 'string' ? value : String(value));
   } catch {
     return String(value);
