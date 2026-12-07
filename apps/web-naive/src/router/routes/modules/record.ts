@@ -13,15 +13,6 @@ const routes: RouteRecordRaw[] = [
     path: '/record',
     children: [
       {
-        name: 'video_record',
-        meta: {
-          icon: 'icon-park:videocamera-one',
-          title: '录像回放',
-        },
-        path: '/record/video',
-        component: () => import('#/views/record/index.vue'),
-      },
-      {
         name: 'video_record_timeline',
         meta: {
           icon: 'icon-park:video',
@@ -38,6 +29,15 @@ const routes: RouteRecordRaw[] = [
         },
         path: '/record/storage',
         component: () => import('#/views/record/storage/index.vue'),
+      },
+      {
+        name: 'video_record',
+        meta: {
+          icon: 'icon-park:videocamera-one',
+          title: '录像列表',
+        },
+        path: '/record/video',
+        component: () => import('#/views/record/index.vue'),
       },
     ],
   },
