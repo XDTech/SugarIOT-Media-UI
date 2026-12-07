@@ -119,27 +119,23 @@ const gridOptions: VxeGridProps<any> = {
 
     {
       title: '文件名称',
-      width: 150,
       field: 'fileName',
       slots: { default: 'fileName' },
     },
     {
       title: '文件大小',
-      width: 150,
       field: 'fileSize',
       slots: { default: 'fileSize' },
     },
     {
       field: 'timeLen',
       title: '录制时长',
-      width: 150,
       slots: { default: 'timeLen' },
     },
     {
       field: 'startTime',
       title: '开始时间',
       slots: { default: 'startTime' },
-      width: 300,
     },
     // {
     //   field: 'createdAt',
