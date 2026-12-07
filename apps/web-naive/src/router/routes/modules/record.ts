@@ -33,7 +33,7 @@ const routes: RouteRecordRaw[] = [
       {
         name: 'record_storage',
         meta: {
-          icon: 'icon-park:database',
+          icon: 'icon-park:hard-disk',
           title: '录像存储配置',
         },
         path: '/record/storage',

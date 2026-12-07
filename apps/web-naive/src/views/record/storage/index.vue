@@ -302,10 +302,10 @@ onMounted(refreshAll);
         </NSpace>
       </template>
       <NSpin :show="policyLoading">
-        <NForm label-placement="left" label-width="110" :show-feedback="false">
+        <NForm label-placement="left" label-width="140" :show-feedback="false">
           <NGrid :cols="3" :x-gap="24" responsive="screen">
             <NGridItem>
-              <NFormItem label="自动覆盖">
+              <NFormItem label="自动覆盖" :label-style="{ whiteSpace: 'nowrap' }">
                 <NSwitch v-model:value="policy.enabled">
                   <template #checked>开启</template>
                   <template #unchecked>关闭</template>
@@ -313,17 +313,17 @@ onMounted(refreshAll);
               </NFormItem>
             </NGridItem>
             <NGridItem>
-              <NFormItem label="保留天数（天）">
+              <NFormItem label="保留天数（天）" :label-style="{ whiteSpace: 'nowrap' }">
                 <NInputNumber v-model:value="policy.retentionDays" :min="1" :max="3650" class="w-full" />
               </NFormItem>
             </NGridItem>
             <NGridItem>
-              <NFormItem label="清理间隔（分钟）">
+              <NFormItem label="清理间隔（分钟）" :label-style="{ whiteSpace: 'nowrap' }">
                 <NInputNumber v-model:value="policy.cleanupInterval" :min="1" :max="10080" class="w-full" />
               </NFormItem>
             </NGridItem>
             <NGridItem :span="3">
-              <NFormItem label="备注">
+              <NFormItem label="备注" :label-style="{ whiteSpace: 'nowrap' }">
                 <NInput v-model:value="policy.remark" type="textarea" :rows="2" placeholder="可选：策略说明" />
               </NFormItem>
             </NGridItem>
