@@ -4,7 +4,7 @@ import type { NotificationItem } from '@vben/layouts';
 
 import type { SocketMsgBean } from '../model/index';
 
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 
 import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
 import { useWatermark } from '@vben/hooks';
@@ -127,60 +127,65 @@ watch(
   },
 );
 
-function procressSocketMsg(data: SocketMsgBean) {
-  switch (data.types) {
-    case SocketMsgEnum.gbOffline: {
-      notification.error({
-        content: '国标设备离线',
-        description: `【${data.msg}】国标已离线`,
-        duration: 3000,
-      });
-      break;
-    }
-    case SocketMsgEnum.gbOnline: {
-      notification.success({
-        content: '国标设备上线',
-        description: `【${data.msg}】国标设备已上线`,
-        duration: 3000,
-      });
-      break;
-    }
+// ws 客户端：按消息类型分别订阅（发布订阅模型），各类型彼此解耦
+const { subscribe } = useWebSocketStore();
+const unsubscribers: Array<() => void> = [];
 
-    case SocketMsgEnum.mediaOffline: {
-      notification.error({
-        content: '服务离线',
-        description: `【${data.msg}】实例已离线，请检查配置`,
-        duration: 3000,
-      });
-      break;
-    }
-    case SocketMsgEnum.mediaOnline: {
-      notification.success({
-        content: '服务上线',
-        description: `【${data.msg}】实例已上线`,
-        duration: 3000,
-      });
-      break;
-    }
-    case SocketMsgEnum.networkSpeed: {
-      uploadSpeed.value = data.data.uploadSpeed;
-      downloadSpeed.value = data.data.downloadSpeed;
-      break;
-    }
-  }
-}
-// ws 客户端
+// 国标设备离线
+unsubscribers.push(
+  subscribe(SocketMsgEnum.gbOffline, (data: SocketMsgBean) => {
+    notification.error({
+      content: '国标设备离线',
+      description: `【${data.msg}】国标已离线`,
+      duration: 3000,
+    });
+  }),
+);
 
-const { latestMessage } = useWebSocketStore();
+// 国标设备上线
+unsubscribers.push(
+  subscribe(SocketMsgEnum.gbOnline, (data: SocketMsgBean) => {
+    notification.success({
+      content: '国标设备上线',
+      description: `【${data.msg}】国标设备已上线`,
+      duration: 3000,
+    });
+  }),
+);
 
-watch(latestMessage, (msg: MessageEvent) => {
-  const info = msg.data;
+// 服务离线
+unsubscribers.push(
+  subscribe(SocketMsgEnum.mediaOffline, (data: SocketMsgBean) => {
+    notification.error({
+      content: '服务离线',
+      description: `【${data.msg}】实例已离线，请检查配置`,
+      duration: 3000,
+    });
+  }),
+);
 
-  if (info) {
-    const data: SocketMsgBean = JSON.parse(info);
+// 服务上线
+unsubscribers.push(
+  subscribe(SocketMsgEnum.mediaOnline, (data: SocketMsgBean) => {
+    notification.success({
+      content: '服务上线',
+      description: `【${data.msg}】实例已上线`,
+      duration: 3000,
+    });
+  }),
+);
 
-    procressSocketMsg(data);
-  }
+// 网络测速
+unsubscribers.push(
+  subscribe(SocketMsgEnum.networkSpeed, (data: SocketMsgBean) => {
+    uploadSpeed.value = data.data.uploadSpeed;
+    downloadSpeed.value = data.data.downloadSpeed;
+  }),
+);
+
+onUnmounted(() => {
+  // 组件卸载时统一取消订阅，避免连接复用场景下重复处理消息
+  unsubscribers.forEach((unsubscribe) => unsubscribe());
 });
 </script>
 
