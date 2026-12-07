@@ -30,6 +30,15 @@ const routes: RouteRecordRaw[] = [
         path: '/record/timeline',
         component: () => import('#/views/record/timeline/index.vue'),
       },
+      {
+        name: 'record_storage',
+        meta: {
+          icon: 'icon-park:database',
+          title: '录像存储配置',
+        },
+        path: '/record/storage',
+        component: () => import('#/views/record/storage/index.vue'),
+      },
     ],
   },
 ];

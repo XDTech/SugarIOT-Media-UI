@@ -4,6 +4,54 @@ export async function getRecordList(form: any) {
   return requestClient.get('/record/page/list', { params: form });
 }
 
+/* ==================== 录像存储配置（租户端） ==================== */
+
+/** 录像存储策略 */
+export interface RecordPolicy {
+  id: string;
+  tenantId: string;
+  enabled: boolean;
+  retentionDays: number;
+  cleanupInterval: number;
+  lastCleanupTime: string | null;
+  remark: string | null;
+}
+
+/** 读取当前租户的录像存储策略 */
+export async function getRecordPolicy() {
+  return requestClient.get<RecordPolicy>('/record/storage/policy');
+}
+
+/** 更新当前租户的录像存储策略 */
+export async function updateRecordPolicy(data: {
+  enabled: boolean;
+  retentionDays: number;
+  cleanupInterval: number;
+  remark?: string;
+}) {
+  return requestClient.put('/record/storage/policy', data);
+}
+
+/** 录像存储统计 */
+export async function getRecordStorageStat() {
+  return requestClient.get<Record<string, any>>('/record/storage/stat');
+}
+
+/** 清理日志分页 */
+export async function getCleanupLogPage(params: {
+  pi: number;
+  ps: number;
+  cleanupType?: string;
+  status?: string;
+}) {
+  return requestClient.get('/record/storage/cleanup/log/page/list', { params });
+}
+
+/** 手动执行清理（租户级） */
+export async function manualCleanup() {
+  return requestClient.post('/record/storage/cleanup/manual');
+}
+
 /**
  * 查询指定摄像头某一天（可按 app / stream 过滤）的完整录像片段列表。
  * 后端仅有 /record/page/list 分页接口，这里用较大的 ps 一次性取回当天全部片段，
