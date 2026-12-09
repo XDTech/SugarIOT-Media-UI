@@ -18,8 +18,8 @@ import {
   NTooltip,
 } from 'naive-ui';
 
-import { message } from '#/adapter/naive';
 import { useVbenForm } from '#/adapter/form';
+import { message } from '#/adapter/naive';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { fetchClosePush, fetchDeletePush, fetchPushList } from '#/api';
 import { fetchSendBye } from '#/api/core/gb';
@@ -252,7 +252,10 @@ const gridOptions: VxeGridProps<RowType> = {
           stats.value = {
             total: res?.total ?? rows.length,
             online: rows.filter((r: any) => r.status === 'online').length,
-            viewers: rows.reduce((sum: number, r: any) => sum + (Number(r.totalReaderCount) || 0), 0),
+            viewers: rows.reduce(
+              (sum: number, r: any) => sum + (Number(r.totalReaderCount) || 0),
+              0,
+            ),
           };
           return { data: rows, total: res?.total ?? rows.length };
         } finally {
@@ -344,21 +347,25 @@ async function copy(text: string) {
   <Page auto-content-height content-class="flex flex-col">
     <!-- 渐变身份卡 -->
     <div
-      class="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-5 py-3.5 text-white shadow-sm shrink-0"
+      class="mb-3 flex shrink-0 flex-wrap items-center gap-3 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-5 py-3.5 text-white shadow-sm"
     >
-      <span class="icon-[mdi--upload-network-outline] text-2xl opacity-90"></span>
+      <span
+        class="icon-[mdi--upload-network-outline] text-2xl opacity-90"
+      ></span>
       <div class="min-w-0 flex-1">
         <div class="text-base font-semibold">推流代理管理</div>
         <div class="mt-0.5 text-xs text-white/80">
-          统一管理向 ZLM 媒体服务推送视频流的任务与实时状态
+          统一管理向 流媒体服务推送视频流的任务与实时状态
         </div>
       </div>
-      <span class="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-medium">
+      <span
+        class="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-medium"
+      >
         共 {{ stats.total }} 条推流
       </span>
       <NButton
         size="small"
-        class="!border-white/40 !bg-white/10 !text-white shrink-0"
+        class="shrink-0 !border-white/40 !bg-white/10 !text-white"
         @click="gridApi.query()"
       >
         <template #icon><MdiRefresh /></template>
@@ -371,7 +378,9 @@ async function copy(text: string) {
       <NGridItem>
         <NCard size="small" class="stat-card stat-total">
           <div class="stat-card-inner">
-            <div class="stat-badge"><span class="icon-[mdi--format-list-bulleted]"></span></div>
+            <div class="stat-badge">
+              <span class="icon-[mdi--format-list-bulleted]"></span>
+            </div>
             <div class="stat-content">
               <div class="stat-label">推流总数</div>
               <div class="stat-value">{{ stats.total }}</div>
@@ -382,9 +391,13 @@ async function copy(text: string) {
       <NGridItem>
         <NCard size="small" class="stat-card stat-online">
           <div class="stat-card-inner">
-            <div class="stat-badge"><span class="icon-[mdi--check-circle-outline]"></span></div>
+            <div class="stat-badge">
+              <span class="icon-[mdi--check-circle-outline]"></span>
+            </div>
             <div class="stat-content">
-              <div class="stat-label">正在推流<span class="stat-scope">本页</span></div>
+              <div class="stat-label">
+                正在推流<span class="stat-scope">本页</span>
+              </div>
               <div class="stat-value">{{ stats.online }}</div>
             </div>
           </div>
@@ -393,9 +406,13 @@ async function copy(text: string) {
       <NGridItem>
         <NCard size="small" class="stat-card stat-viewers">
           <div class="stat-card-inner">
-            <div class="stat-badge"><span class="icon-[mdi--eye-outline]"></span></div>
+            <div class="stat-badge">
+              <span class="icon-[mdi--eye-outline]"></span>
+            </div>
             <div class="stat-content">
-              <div class="stat-label">观看人数<span class="stat-scope">本页</span></div>
+              <div class="stat-label">
+                观看人数<span class="stat-scope">本页</span>
+              </div>
               <div class="stat-value">{{ stats.viewers }}</div>
             </div>
           </div>
@@ -404,7 +421,9 @@ async function copy(text: string) {
       <NGridItem>
         <NCard size="small" class="stat-card stat-help">
           <div class="stat-card-inner">
-            <div class="stat-badge"><span class="icon-[mdi--information-outline]"></span></div>
+            <div class="stat-badge">
+              <span class="icon-[mdi--information-outline]"></span>
+            </div>
             <div class="stat-content">
               <div class="stat-label">状态说明</div>
               <div class="stat-hint">实时同步</div>
@@ -416,14 +435,24 @@ async function copy(text: string) {
 
     <!-- 查询区（默认折叠） -->
     <div
-      class="mb-3 rounded-xl border border-gray-200/80 bg-gray-50/40 p-3.5 dark:border-gray-700 dark:bg-gray-900/30 shrink-0"
+      class="mb-3 shrink-0 rounded-xl border border-gray-200/80 bg-gray-50/40 p-3.5 dark:border-gray-700 dark:bg-gray-900/30"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-sm font-semibold">
           <span class="icon-[mdi--magnify] text-primary"></span>
           筛选条件
-          <NTag v-if="!filtersExpanded" size="small" round :bordered="false" type="info">常用</NTag>
-          <NTag v-else size="small" round :bordered="false" type="success">全部条件</NTag>
+          <NTag
+            v-if="!filtersExpanded"
+            size="small"
+            round
+            :bordered="false"
+            type="info"
+          >
+            常用
+          </NTag>
+          <NTag v-else size="small" round :bordered="false" type="success">
+            全部条件
+          </NTag>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <NInput
@@ -439,13 +468,23 @@ async function copy(text: string) {
             <template #icon><span class="icon-[mdi--restore]"></span></template>
             重置
           </NButton>
-          <NButton size="small" type="primary" @click="filtersExpanded ? handleSearch() : handleQuickSearch()">
+          <NButton
+            size="small"
+            type="primary"
+            @click="filtersExpanded ? handleSearch() : handleQuickSearch()"
+          >
             <template #icon><span class="icon-[mdi--magnify]"></span></template>
             查询
           </NButton>
           <NButton size="small" quaternary @click="toggleFilters">
             <template #icon>
-              <span :class="filtersExpanded ? 'icon-[mdi--chevron-up]' : 'icon-[mdi--chevron-down]'"></span>
+              <span
+                :class="
+                  filtersExpanded
+                    ? 'icon-[mdi--chevron-up]'
+                    : 'icon-[mdi--chevron-down]'
+                "
+              ></span>
             </template>
             {{ filtersExpanded ? '收起' : '展开' }}
           </NButton>
@@ -458,46 +497,84 @@ async function copy(text: string) {
 
     <!-- 表格 -->
     <div class="min-h-0 flex-1">
-      <Grid table-title="推流列表" table-title-help="状态、观看人数与速度由 ZLM 媒体服务实时同步">
+      <Grid
+        table-title="推流列表"
+        table-title-help="状态、观看人数与速度由 流媒体服务实时同步"
+      >
         <template #name="{ row }">
           <div class="flex items-center gap-1.5">
-            <span class="icon-[mdi--upload-network-outline] text-primary"></span>
+            <span
+              class="icon-[mdi--upload-network-outline] text-primary"
+            ></span>
             <NText strong>{{ row.name }}</NText>
           </div>
         </template>
 
         <template #app="{ row }">
-          <NTag round size="small" type="info" :bordered="false">{{ row.app }}</NTag>
+          <NTag round size="small" type="info" :bordered="false">
+            {{ row.app }}
+          </NTag>
         </template>
 
         <template #stream="{ row }">
-          <NTag round size="small" type="info" :bordered="false" class="cursor-pointer" @click="copy(row.stream)">
-            {{ row.app === 'rtp' ? row.stream : row.stream?.slice(tenantCodePrefix.length) }}
+          <NTag
+            round
+            size="small"
+            type="info"
+            :bordered="false"
+            class="cursor-pointer"
+            @click="copy(row.stream)"
+          >
+            {{
+              row.app === 'rtp'
+                ? row.stream
+                : row.stream?.slice(tenantCodePrefix.length)
+            }}
           </NTag>
         </template>
 
         <template #status="{ row }">
-          <NTag :type="row.status === 'online' ? 'success' : 'error'" size="small" round :bordered="false">
+          <NTag
+            :type="row.status === 'online' ? 'success' : 'error'"
+            size="small"
+            round
+            :bordered="false"
+          >
             <template #icon>
-              <span class="status-dot" :style="{ backgroundColor: row.status === 'online' ? '#18a058' : '#d03050' }"></span>
+              <span
+                class="status-dot"
+                :style="{
+                  backgroundColor:
+                    row.status === 'online' ? '#18a058' : '#d03050',
+                }"
+              ></span>
             </template>
             {{ row.status === 'online' ? '正在推流' : '暂未推流' }}
           </NTag>
         </template>
 
         <template #totalReaderCount="{ row }">
-          <NTag :type="row.totalReaderCount > 0 ? 'success' : 'default'" size="small" round :bordered="false">
+          <NTag
+            :type="row.totalReaderCount > 0 ? 'success' : 'default'"
+            size="small"
+            round
+            :bordered="false"
+          >
             {{ row.totalReaderCount ?? 0 }}
           </NTag>
         </template>
 
         <template #schema="{ row }">
-          <NTag round size="small" type="primary" :bordered="false">{{ row.schema }}</NTag>
+          <NTag round size="small" type="primary" :bordered="false">
+            {{ row.schema }}
+          </NTag>
         </template>
 
         <template #aliveSecond="{ row }">
           <NTag round size="small" type="primary" :bordered="false">
-            {{ formatDuration(dayjs.duration(row.aliveSecond, 'seconds')) || '0' }}
+            {{
+              formatDuration(dayjs.duration(row.aliveSecond, 'seconds')) || '0'
+            }}
           </NTag>
         </template>
 
@@ -505,7 +582,13 @@ async function copy(text: string) {
           <div class="flex items-center gap-1">
             <NTooltip trigger="hover">
               <template #trigger>
-                <NButton circle quaternary size="small" type="primary" @click="openPlayer(row)">
+                <NButton
+                  circle
+                  quaternary
+                  size="small"
+                  type="primary"
+                  @click="openPlayer(row)"
+                >
                   <template #icon><MsPlay /></template>
                 </NButton>
               </template>
@@ -513,7 +596,13 @@ async function copy(text: string) {
             </NTooltip>
             <NTooltip trigger="hover">
               <template #trigger>
-                <NButton circle quaternary size="small" type="info" @click="copy(row.secret)">
+                <NButton
+                  circle
+                  quaternary
+                  size="small"
+                  type="info"
+                  @click="copy(row.secret)"
+                >
                   <template #icon><SecurityIcon /></template>
                 </NButton>
               </template>
@@ -534,7 +623,13 @@ async function copy(text: string) {
             </NTooltip>
             <NTooltip trigger="hover">
               <template #trigger>
-                <NButton circle quaternary size="small" type="primary" @click="edit(row)">
+                <NButton
+                  circle
+                  quaternary
+                  size="small"
+                  type="primary"
+                  @click="edit(row)"
+                >
                   <template #icon><antdEdit /></template>
                 </NButton>
               </template>
@@ -567,73 +662,93 @@ async function copy(text: string) {
 
 <style scoped>
 .stat-card {
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(var(--stat-rgb), 0.1), rgba(var(--stat-rgb), 0.02));
+  background: linear-gradient(
+    135deg,
+    rgba(var(--stat-rgb), 0.1),
+    rgba(var(--stat-rgb), 0.02)
+  );
   border: 1px solid rgba(var(--stat-rgb), 0.16);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 12px;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
+
 .stat-card:hover {
-  transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(var(--stat-rgb), 0.16);
+  transform: translateY(-2px);
 }
+
 .stat-card-inner {
   display: flex;
-  align-items: center;
   gap: 14px;
+  align-items: center;
   min-height: 46px;
 }
+
 .stat-badge {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 46px;
   height: 46px;
-  border-radius: 12px;
-  background: rgba(var(--stat-rgb), 0.14);
   color: rgb(var(--stat-rgb));
-  flex-shrink: 0;
+  background: rgba(var(--stat-rgb), 0.14);
+  border-radius: 12px;
 }
+
 .stat-badge span {
   font-size: 24px;
   line-height: 1;
 }
+
 .stat-content {
   min-width: 0;
 }
+
 .stat-label {
-  font-size: 12px;
-  opacity: 0.7;
   margin-bottom: 3px;
+  font-size: 12px;
   white-space: nowrap;
+  opacity: 0.7;
 }
+
 .stat-scope {
   margin-left: 6px;
   font-size: 10px;
   opacity: 0.7;
 }
+
 .stat-value {
   font-size: 28px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.5px;
 }
+
 .stat-hint {
   font-size: 18px;
   font-weight: 600;
   opacity: 0.8;
 }
+
 .stat-total {
   --stat-rgb: 24, 160, 88;
 }
+
 .stat-online {
   --stat-rgb: 32, 128, 240;
 }
+
 .stat-viewers {
   --stat-rgb: 124, 58, 237;
 }
+
 .stat-help {
   --stat-rgb: 240, 160, 0;
 }
+
 .status-dot {
   display: inline-block;
   width: 8px;
