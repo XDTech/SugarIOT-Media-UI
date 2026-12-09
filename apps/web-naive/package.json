@@ -59,5 +59,8 @@
     "vue-json-pretty": "^2.4.0",
     "vue-json-viewer": "3",
     "vue-router": "catalog:"
+  },
+  "devDependencies": {
+    "sass": "1.83.1"
   }
 }
