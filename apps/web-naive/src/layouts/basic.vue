@@ -1,3 +1,4 @@
+<!-- eslint-disable unicorn/no-array-push-push -->
 <!-- eslint-disable unused-imports/no-unused-vars -->
 <script lang="ts" setup>
 import type { NotificationItem } from '@vben/layouts';
@@ -14,6 +15,7 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 
 import { NBadge, NFlex, NText, NTooltip } from 'naive-ui';
 
+import { notification } from '#/adapter/naive';
 import { useAuthStore, useWebSocketStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
 
@@ -130,49 +132,49 @@ watch(
 const { subscribe } = useWebSocketStore();
 const unsubscribers: Array<() => void> = [];
 
-// // 国标设备离线
-// unsubscribers.push(
-//   subscribe(SocketMsgEnum.gbOffline, (data: SocketMsgBean) => {
-//     notification.error({
-//       content: '国标设备离线',
-//       description: `【${data.msg}】国标已离线`,
-//       duration: 3000,
-//     });
-//   }),
-// );
+// 国标设备离线
+unsubscribers.push(
+  subscribe(SocketMsgEnum.gbOffline, (data: SocketMsgBean) => {
+    notification.error({
+      content: '国标设备离线',
+      description: `【${data.msg}】国标已离线`,
+      duration: 3000,
+    });
+  }),
+);
 
-// // 国标设备上线
-// unsubscribers.push(
-//   subscribe(SocketMsgEnum.gbOnline, (data: SocketMsgBean) => {
-//     notification.success({
-//       content: '国标设备上线',
-//       description: `【${data.msg}】国标设备已上线`,
-//       duration: 3000,
-//     });
-//   }),
-// );
+// 国标设备上线
+unsubscribers.push(
+  subscribe(SocketMsgEnum.gbOnline, (data: SocketMsgBean) => {
+    notification.success({
+      content: '国标设备上线',
+      description: `【${data.msg}】国标设备已上线`,
+      duration: 3000,
+    });
+  }),
+);
 
-// // 服务离线
-// unsubscribers.push(
-//   subscribe(SocketMsgEnum.mediaOffline, (data: SocketMsgBean) => {
-//     notification.error({
-//       content: '服务离线',
-//       description: `【${data.msg}】实例已离线，请检查配置`,
-//       duration: 3000,
-//     });
-//   }),
-// );
+// 服务离线
+unsubscribers.push(
+  subscribe(SocketMsgEnum.mediaOffline, (data: SocketMsgBean) => {
+    notification.error({
+      content: '服务离线',
+      description: `【${data.msg}】实例已离线，请检查配置`,
+      duration: 3000,
+    });
+  }),
+);
 
-// // 服务上线
-// unsubscribers.push(
-//   subscribe(SocketMsgEnum.mediaOnline, (data: SocketMsgBean) => {
-//     notification.success({
-//       content: '服务上线',
-//       description: `【${data.msg}】实例已上线`,
-//       duration: 3000,
-//     });
-//   }),
-// );
+// 服务上线
+unsubscribers.push(
+  subscribe(SocketMsgEnum.mediaOnline, (data: SocketMsgBean) => {
+    notification.success({
+      content: '服务上线',
+      description: `【${data.msg}】实例已上线`,
+      duration: 3000,
+    });
+  }),
+);
 
 // 网络测速
 unsubscribers.push(
